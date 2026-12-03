@@ -62,14 +62,15 @@ const ProjectsPage = () => {
 
       <div className="mt-10 flex flex-col gap-4 border-b rule pb-6 sm:flex-row sm:items-center sm:justify-between">
         <LayoutGroup id="projects-filter">
-        <div role="group" aria-label="Filter projects by type" className="inline-flex flex-wrap rounded-full bg-surface p-1 dark:bg-surface-dark">
+        <div className="-mx-5 w-[calc(100%+2.5rem)] overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <div role="group" aria-label="Filter projects by type" className="inline-flex w-max rounded-full bg-surface p-1 dark:bg-surface-dark">
           {FILTERS.filter((f) => f.key === 'All' || counts[f.key]).map((f) => (
             <button
               key={f.key}
               type="button"
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
-              className={`relative rounded-full px-4 py-1.5 text-[14px] transition-colors ${
+              className={`relative whitespace-nowrap rounded-full px-4 py-2 text-[14px] transition-colors sm:py-1.5 ${
                 filter === f.key ? 'font-medium text-ink dark:text-ink-dark' : 'text-graphite hover:text-ink dark:text-graphite-dark dark:hover:text-ink-dark'
               }`}
             >
@@ -79,6 +80,7 @@ const ProjectsPage = () => {
               <span className="relative">{f.label} <span className="tabular-nums opacity-60">{counts[f.key] || 0}</span></span>
             </button>
           ))}
+        </div>
         </div>
         </LayoutGroup>
         <label className="inline-flex items-center gap-2 text-[14px] muted">
