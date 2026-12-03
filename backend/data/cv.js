@@ -12,9 +12,9 @@ const cvData = {
   heroIntro:
     'Junior iOS Developer at the Apple Developer Academy @BINUS and research assistant at BINUS University. I build apps in Swift and SwiftUI, and I publish machine learning research.',
   aboutMe: [
-    '<p>I build iOS apps for people that most apps leave out. At the Apple Developer Academy @BINUS I made six apps in ten months, among them Tangie, an iPhone app and App Clip that helps hearing visitors greet the staff of a Deaf-run cafe in Indonesian Sign Language. I was its tech lead in a team of six, handling the releases and the on-device sign recognition model.</p>',
-    '<p>I also do machine learning research at BINUS University, where I study Computer Science (GPA 3.99), so I am at home taking a model from a notebook to a phone. Three conference papers so far, two as corresponding author, and a Best Paper award for a pipeline where I locked the test set before generating any training data.</p>',
-    '<p>Away from the keyboard I like to teach. As a C trainer at BNCC Malang I helped grow the classes from 53 to 191 members.</p>',
+    '<p>I build iOS apps for the people most apps leave out. In ten months at the Apple Developer Academy @BINUS I built six, including Tangie, an iPhone app and App Clip that helps hearing visitors greet Deaf baristas in Indonesian Sign Language. As tech lead in a team of six I ran the releases and the on-device sign recognition model, and it is now on the App Store.</p>',
+    '<p>I also research machine learning at BINUS University, where I study Computer Science with a 3.99 GPA. I have four conference papers, three as corresponding author, and a Best Paper Award for a pipeline in which I locked the test set before generating a single training example. Moving between research and apps means I am comfortable taking a model from a notebook to a phone.</p>',
+    '<p>Away from the keyboard I like to teach. As a C trainer at BNCC Malang I helped grow our classes from 53 to 191 members, and as a teaching assistant I co-taught 13 lab sessions for first-year students.</p>',
   ].join(''),
 
   education: [

@@ -1,16 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { useContent } from '../context/ContentContext';
 import { useMotionPreference } from '../context/MotionPreference';
 import { EASE } from './motionTokens';
 
+// Sections of the home page and the other pages. Contact is the button on the right.
 const NAV = [
   { label: 'Work', to: '/#work', section: 'work' },
   { label: 'Research', to: '/#research', section: 'research' },
   { label: 'Experience', to: '/#experience', section: 'experience' },
-  { label: 'All projects', to: '/projects', path: '/projects' },
-  { label: 'Contact', to: '/contact', path: '/contact' },
+  { label: 'Projects', to: '/projects', path: '/projects' },
+];
+
+const CV_FILES = [
+  { label: 'iOS CV', href: '/cv/Stanley_Pratama_Teguh_iOS_CV.pdf', aria: 'Download iOS developer CV (PDF)' },
+  { label: 'AI and data CV', href: '/cv/Stanley_Pratama_Teguh_AI_Data_CV.pdf', aria: 'Download AI and data CV (PDF)' },
 ];
 
 // Light/dark theme, remembered per browser, defaulting to the system setting.
@@ -30,13 +35,13 @@ const useTheme = () => {
   return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))];
 };
 
-const iconBtn = 'relative inline-flex h-9 w-9 items-center justify-center rounded-full text-graphite hover:bg-surface hover:text-ink dark:text-graphite-dark dark:hover:bg-surface-dark dark:hover:text-ink-dark';
+const iconBtn = 'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-graphite hover:bg-surface hover:text-ink dark:text-graphite-dark dark:hover:bg-surface-dark dark:hover:text-ink-dark';
 
 const ThemeToggle = () => {
   const [theme, toggle] = useTheme();
   const dark = theme === 'dark';
   return (
-    <button type="button" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} className={iconBtn}>
+    <button type="button" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'} className={iconBtn}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.svg
           key={dark ? 'sun' : 'moon'}
@@ -60,8 +65,8 @@ const ThemeToggle = () => {
   );
 };
 
-// Pauses every animation on the site, including the moving cover wall.
-const MotionToggle = () => {
+// Pauses every animation on the site, including the moving cover wall (WCAG 2.2.2).
+const MotionToggle = ({ className = '' }) => {
   const { reduced, toggle } = useMotionPreference();
   return (
     <button
@@ -70,11 +75,24 @@ const MotionToggle = () => {
       aria-pressed={reduced}
       aria-label={reduced ? 'Turn animations on' : 'Turn animations off'}
       title={reduced ? 'Animations off' : 'Animations on'}
-      className={iconBtn}
+      className={`${iconBtn} ${className}`}
     >
       <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
         {reduced ? <path d="M8 5v14l11-7z" strokeLinejoin="round" /> : <path d="M9 5v14M15 5v14" />}
       </svg>
+    </button>
+  );
+};
+
+// The same setting as a labelled switch, for the phone menu.
+const MotionSwitch = () => {
+  const { reduced, toggle } = useMotionPreference();
+  return (
+    <button type="button" role="switch" aria-checked={!reduced} onClick={toggle} className="flex w-full items-center justify-between py-3 text-[17px]">
+      Animations
+      <span className={`relative h-[30px] w-[50px] rounded-full transition-colors ${reduced ? 'bg-hairline dark:bg-hairline-dark' : 'bg-ink dark:bg-ink-dark'}`} aria-hidden>
+        <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-all dark:bg-black ${reduced ? 'left-[3px]' : 'left-[23px]'}`} />
+      </span>
     </button>
   );
 };
@@ -103,7 +121,7 @@ const Header = ({ isAuthenticated, onLogout }) => {
   const { content } = useContent();
   const location = useLocation();
   const menuButton = useRef(null);
-  const firstLink = useRef(null);
+  const sheet = useRef(null);
   const name = content?.cv?.fullName || 'Stanley Pratama Teguh';
   const active = useActiveSection(location.pathname === '/');
 
@@ -116,47 +134,70 @@ const Header = ({ isAuthenticated, onLogout }) => {
     if (y < prev - 4) setHidden(false);
   });
 
+  // Close the phone menu on navigation, and when the window grows past the phone layout.
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
   useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e) => e.matches && setOpen(false);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // While the menu is open: no page scrolling behind it, Esc closes it, Tab stays inside.
+  useEffect(() => {
     if (!open) return undefined;
-    firstLink.current?.focus();
-    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); menuButton.current?.focus(); } };
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    sheet.current?.querySelector('a, button')?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') { setOpen(false); menuButton.current?.focus(); return; }
+      if (e.key !== 'Tab' || !sheet.current) return;
+      const els = [menuButton.current, ...sheet.current.querySelectorAll('a[href], button')];
+      const [first, last] = [els[0], els[els.length - 1]];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', onKey); };
   }, [open]);
 
   const isCurrent = (item) => (item.path ? location.pathname.startsWith(item.path) : location.pathname === '/' && active === item.section);
+  const onContact = location.pathname === '/contact';
+  const pill = hovered ?? NAV.find(isCurrent)?.label ?? null;
 
   return (
     <motion.header
       animate={{ y: hidden ? '-100%' : '0%' }}
       transition={{ duration: 0.35, ease: EASE }}
       onFocusCapture={() => setHidden(false)}
-      className={`sticky top-0 z-40 backdrop-blur-xl backdrop-saturate-150 transition-colors ${
+      className={`sticky top-0 z-40 transition-colors ${
         scrolled || open
-          ? 'bg-paper/80 border-b border-hairline/70 dark:bg-paper-dark/75 dark:border-hairline-dark'
-          : 'bg-transparent border-b border-transparent'
+          ? 'border-b border-hairline/70 bg-paper/80 backdrop-blur-xl backdrop-saturate-150 dark:border-hairline-dark dark:bg-paper-dark/75'
+          : 'border-b border-transparent bg-transparent'
       }`}
     >
-      <div className="mx-auto flex h-14 max-w-page items-center justify-between gap-4 px-5 sm:px-8">
-        <Link to="/" className="group text-[15px] font-semibold tracking-heading text-ink dark:text-ink-dark">
-          <span className="inline-block transition-transform duration-300 group-hover:-translate-y-px">{name}</span>
+      {/* Three columns so the links sit in the true centre, whatever the name and buttons measure. */}
+      <div className="mx-auto grid h-14 max-w-page grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 sm:px-8 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:h-16">
+        <Link to="/" className="group min-w-0 justify-self-start" aria-label={`${name}, home`}>
+          <span className="block truncate text-[15px] font-semibold tracking-heading text-ink transition-transform duration-300 group-hover:-translate-y-px dark:text-ink-dark">
+            {name}
+          </span>
         </Link>
 
         <nav aria-label="Main" className="hidden md:block" onPointerLeave={() => setHovered(null)}>
-          <ul className="flex items-center gap-1">
-            {NAV.map((item) => {
+          <ul className="flex items-center rounded-full p-1 ring-1 ring-inset ring-hairline/70 dark:ring-hairline-dark">
+            {[...NAV, ...(isAuthenticated ? [{ label: 'Admin', to: '/admin', path: '/admin' }] : [])].map((item) => {
               const current = isCurrent(item);
               return (
                 <li key={item.label} className="relative" onPointerEnter={() => setHovered(item.label)}>
-                  {(hovered ?? (current ? item.label : null)) === item.label && (
+                  {pill === item.label && (
                     <motion.span layoutId="nav-pill" transition={{ type: 'spring', stiffness: 450, damping: 35 }} className="absolute inset-0 rounded-full bg-surface dark:bg-surface-dark" />
                   )}
                   <Link
                     to={item.to}
                     aria-current={current ? (item.path ? 'page' : 'location') : undefined}
-                    className={`relative block rounded-full px-3 py-1.5 text-[14px] transition-colors ${
-                      current ? 'font-medium text-ink dark:text-ink-dark' : 'text-ink/75 hover:text-ink dark:text-ink-dark/75 dark:hover:text-ink-dark'
+                    className={`relative block whitespace-nowrap rounded-full px-3.5 py-1.5 text-[14px] transition-colors lg:px-4 ${
+                      current ? 'font-medium text-ink dark:text-ink-dark' : 'text-ink/70 hover:text-ink dark:text-ink-dark/70 dark:hover:text-ink-dark'
                     }`}
                   >
                     {item.label}
@@ -164,22 +205,30 @@ const Header = ({ isAuthenticated, onLogout }) => {
                 </li>
               );
             })}
-            {isAuthenticated && (
-              <li><NavLink to="/admin" className="relative block rounded-full px-3 py-1.5 text-[14px] text-ink/75 hover:text-ink dark:text-ink-dark/75">Admin</NavLink></li>
-            )}
           </ul>
         </nav>
 
-        <div className="flex items-center gap-1">
-          <MotionToggle />
+        <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
+          <MotionToggle className="hidden md:inline-flex" />
           <ThemeToggle />
           {isAuthenticated && (
-            <button onClick={onLogout} className="hidden md:inline-flex btn-quiet !py-1.5 !px-3.5 text-[14px]">Log out</button>
+            <button type="button" onClick={onLogout} aria-label="Log out" title="Log out" className={`${iconBtn} hidden md:inline-flex`}>
+              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l4-4-4-4M14 12H4" />
+              </svg>
+            </button>
           )}
+          <Link
+            to="/contact"
+            aria-current={onContact ? 'page' : undefined}
+            className="btn-primary magnetic ml-1.5 hidden !px-4 !py-2 text-[14px] md:inline-flex"
+          >
+            Contact
+          </Link>
           <button
             ref={menuButton}
             type="button"
-            className={`${iconBtn} md:hidden`}
+            className={`${iconBtn} -mr-2 md:hidden`}
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
             aria-controls="mobile-nav"
@@ -193,43 +242,63 @@ const Header = ({ isAuthenticated, onLogout }) => {
         </div>
       </div>
 
+      {/* Phones: a full-height sheet under the bar, with the page locked behind it. */}
       <AnimatePresence>
         {open && (
-          <motion.nav
+          <motion.div
             id="mobile-nav"
-            aria-label="Main"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.4, ease: EASE }}
-            className="overflow-hidden border-t border-hairline/70 md:hidden dark:border-hairline-dark"
+            ref={sheet}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="fixed inset-x-0 top-14 z-40 h-[calc(100dvh-3.5rem)] overflow-y-auto bg-paper px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 dark:bg-paper-dark md:hidden"
           >
-            <ul className="px-5 pb-6 pt-2">
-              {NAV.map((item, i) => (
-                <motion.li
-                  key={item.label}
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.4, ease: EASE, delay: 0.05 + i * 0.05 }}
-                >
-                  <Link
-                    ref={i === 0 ? firstLink : undefined}
-                    to={item.to}
-                    aria-current={isCurrent(item) ? 'page' : undefined}
-                    className="block border-b border-hairline/60 py-3.5 text-[24px] font-semibold tracking-heading dark:border-hairline-dark"
+            <nav aria-label="Main">
+              <ul>
+                {[...NAV, { label: 'Contact', to: '/contact', path: '/contact' }, ...(isAuthenticated ? [{ label: 'Admin', to: '/admin', path: '/admin' }] : [])].map((item, i) => (
+                  <motion.li
+                    key={item.label}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.4, ease: EASE, delay: 0.04 + i * 0.04 }}
                   >
-                    {item.label}
-                  </Link>
-                </motion.li>
-              ))}
-            </ul>
-            {isAuthenticated && (
-              <div className="flex gap-2 px-5 pb-6">
-                <Link to="/admin" className="btn-quiet">Admin</Link>
-                <button onClick={onLogout} className="btn-quiet">Log out</button>
+                    <Link
+                      to={item.to}
+                      aria-current={isCurrent(item) ? 'page' : undefined}
+                      className="flex items-center justify-between border-b border-hairline/70 py-4 text-[28px] font-semibold tracking-heading dark:border-hairline-dark"
+                    >
+                      {item.label}
+                      <svg className="h-5 w-5 text-graphite dark:text-graphite-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+                    </Link>
+                  </motion.li>
+                ))}
+              </ul>
+            </nav>
+
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.4 }} className="mt-8 space-y-6">
+              <div>
+                <p className="mb-2 text-[13px] font-medium muted">Download a CV</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {CV_FILES.map((f) => (
+                    <a key={f.href} href={f.href} download aria-label={f.aria} className="btn-quiet !px-3 text-[15px]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
+                      {f.label}
+                    </a>
+                  ))}
+                </div>
               </div>
-            )}
-          </motion.nav>
+              <div className="border-y border-hairline/70 dark:border-hairline-dark">
+                <MotionSwitch />
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px] muted">
+                <Link to="/games" className="hover:text-ink dark:hover:text-ink-dark">Play the game</Link>
+                {content?.cv?.linkedIn && <a href={content.cv.linkedIn} target="_blank" rel="noopener noreferrer" className="hover:text-ink dark:hover:text-ink-dark">LinkedIn</a>}
+                {content?.cv?.github && <a href={content.cv.github} target="_blank" rel="noopener noreferrer" className="hover:text-ink dark:hover:text-ink-dark">GitHub</a>}
+                {isAuthenticated && <button type="button" onClick={onLogout} className="hover:text-ink dark:hover:text-ink-dark">Log out</button>}
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </motion.header>

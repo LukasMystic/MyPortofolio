@@ -115,11 +115,11 @@ const Hero = ({ cv, projects }) => {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: EASE, delay: 1.0 }}
-          className="mt-9 flex flex-wrap gap-3"
+          className="mt-9 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3"
         >
-          <Link to="/#work" className="btn-primary magnetic">See my work</Link>
+          <Link to="/#work" className="btn-primary magnetic col-span-2 !py-3 sm:!py-2.5">See my work</Link>
           {CV_FILES.map((f) => (
-            <a key={f.href} href={f.href} download aria-label={f.aria} className="btn-quiet magnetic bg-paper/60 backdrop-blur dark:bg-black/40">
+            <a key={f.href} href={f.href} download aria-label={f.aria} className="btn-quiet magnetic whitespace-nowrap bg-paper/60 !px-3 backdrop-blur dark:bg-black/40 sm:!px-5">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" />
               </svg>
@@ -153,7 +153,8 @@ const Hero = ({ cv, projects }) => {
 /* ---------- Stats: the facts as big numbers ---------- */
 const Stats = ({ cv, projects }) => {
   const apps = projects.filter((p) => trackOf(p) === 'App').length;
-  const papers = (cv.publications?.length || 0) + ((cv.awards || []).some((a) => /best paper/i.test(a.result || '')) ? 1 : 0);
+  // Every paper, the Best Paper one included, is in cv.publications, so count those alone.
+  const papers = cv.publications?.length || 0;
   const items = [
     apps > 0 && { node: <CountUp to={apps} />, label: 'apps and games shipped', color: 'text-app dark:text-app-dark' },
     papers > 0 && { node: <CountUp to={papers} />, label: 'conference papers', color: 'text-research dark:text-research-dark' },
@@ -259,14 +260,16 @@ const Work = ({ featured, all }) => {
   return (
     <Section id="work" title="Selected work" intro="Featured projects first. Choose a type to see every project of that kind.">
       <LayoutGroup>
-        <div role="group" aria-label="Filter work by type" className="mb-10 inline-flex rounded-full bg-surface p-1 dark:bg-surface-dark">
+        {/* On phones the row scrolls sideways inside the page instead of widening it. */}
+        <div className="-mx-5 mb-10 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+          <div role="group" aria-label="Filter work by type" className="inline-flex w-max rounded-full bg-surface p-1 dark:bg-surface-dark">
           {available.map((f) => (
             <button
               key={f.key}
               type="button"
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
-              className={`relative rounded-full px-4 py-1.5 text-[14px] transition-colors ${
+              className={`relative whitespace-nowrap rounded-full px-4 py-2 text-[14px] transition-colors sm:py-1.5 ${
                 filter === f.key ? 'font-medium text-ink dark:text-ink-dark' : 'text-graphite hover:text-ink dark:text-graphite-dark dark:hover:text-ink-dark'
               }`}
             >
@@ -279,6 +282,7 @@ const Work = ({ featured, all }) => {
               )}
             </button>
           ))}
+          </div>
         </div>
         <p className="sr-only" aria-live="polite">{shown.length} projects shown</p>
         {/* Switching filters fades the old set out, then staggers the new set in.
