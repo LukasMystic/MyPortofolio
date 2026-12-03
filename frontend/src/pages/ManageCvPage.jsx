@@ -1,228 +1,365 @@
-import React, { useState, useEffect } from 'react';
+// The CV editor: profile, education, experience, papers, awards, certifications and skills.
+// Everything here feeds the home page and the About section of the site.
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { Link } from 'react-router-dom';
 
-// Get the base API URL from Vite's environment variables.
+import LoadingSpinner from '../components/LoadingSpinner';
+import {
+  PageHeader, Panel, Field, Input, TextArea, Select, Modal, Toast, EmptyState, smallQuiet, smallDanger,
+} from '../components/admin/ui';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
-// --- A Reusable Modal Component with Your Styling ---
-const Modal = ({ children, onClose }) => (
-  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50 p-4">
-    <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white/90 p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900/80">
-      <button
-        onClick={onClose}
-        className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/80 text-slate-600 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300"
-      >
-        &times;
-      </button>
-      {children}
-    </div>
-  </div>
-);
+const stripHtml = (html = '') => html.replace(/<[^>]*>?/gm, '').replace(/&nbsp;/g, ' ').trim();
 
-// --- A Reusable Notification Component ---
-const Notification = ({ message, type, onClear }) => {
-  if (!message) return null;
-  const baseClasses = "fixed top-5 right-5 z-[60] rounded-lg px-4 py-2 text-sm font-medium shadow-lg animate-[fade-in-down_0.2s_ease-out]";
-  const typeClasses = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
-  
-  useEffect(() => {
-    const timer = setTimeout(() => onClear(), 4000);
-    return () => clearTimeout(timer);
-  }, [onClear]);
+const EXPERIENCE_TYPES = ['Work', 'Organization', 'Program', 'Volunteer'];
 
-  return <div className={`${baseClasses} ${typeClasses}`}>{message}</div>;
+// One description per kind of CV entry: its API endpoint, its form fields and how a row reads.
+const KINDS = {
+  education: {
+    noun: 'education',
+    fields: [
+      { k: 'institution', label: 'Institution', required: true, placeholder: 'BINUS University' },
+      { k: 'degree', label: 'Degree or programme', required: true, placeholder: 'Computer Science, Intelligent Systems stream, GPA 3.99 / 4.00' },
+      { k: 'dateRange', label: 'Dates', required: true, placeholder: '2023 to 2027' },
+    ],
+    title: (x) => x.institution,
+    lines: (x) => [x.degree, x.dateRange],
+  },
+  experiences: {
+    noun: 'experience',
+    fields: [
+      { k: 'title', label: 'Role', required: true, placeholder: 'Junior iOS Developer' },
+      { k: 'organization', label: 'Organisation', required: true, placeholder: 'Apple Developer Academy @BINUS' },
+      { k: 'dateRange', label: 'Dates', required: true, placeholder: 'Mar 2026 to present' },
+      { k: 'type', label: 'Type', required: true, options: EXPERIENCE_TYPES },
+      { k: 'responsibilities', label: 'What you did', list: true, rows: 6, hint: 'One point per line. <b>bold</b> is allowed.' },
+    ],
+    title: (x) => x.title,
+    lines: (x) => [[x.organization, x.type].filter(Boolean).join(', '), x.dateRange],
+    bullets: (x) => x.responsibilities,
+  },
+  publications: {
+    noun: 'paper',
+    fields: [
+      { k: 'title', label: 'Paper title', required: true },
+      { k: 'authors', label: 'Authors', placeholder: 'Rahayu, A., & Teguh, S. P.' },
+      { k: 'venue', label: 'Venue', placeholder: 'ICoDiT 2026, Springer CCIS' },
+      { k: 'year', label: 'Year', placeholder: '2026' },
+      { k: 'status', label: 'Status', placeholder: 'Published, Presented, Accepted, In progress' },
+      { k: 'url', label: 'Link', placeholder: 'https://' },
+    ],
+    title: (x) => x.title,
+    lines: (x) => [x.authors, [x.venue, x.year, x.status].filter(Boolean).join(', ')],
+  },
+  awards: {
+    noun: 'award',
+    fields: [
+      { k: 'title', label: 'Award or competition', required: true, placeholder: 'ICPAPS 2026, Universitas Gadjah Mada' },
+      { k: 'result', label: 'Result', placeholder: 'Best Paper Award, or 3rd place' },
+      { k: 'year', label: 'Year', placeholder: '2026' },
+      { k: 'description', label: 'One sentence on what it was for', rows: 3 },
+    ],
+    title: (x) => x.title,
+    lines: (x) => [[x.result, x.year].filter(Boolean).join(', '), x.description],
+  },
+  certifications: {
+    noun: 'certification',
+    fields: [
+      { k: 'name', label: 'Certification', required: true },
+      { k: 'issuer', label: 'Issued by', required: true },
+      { k: 'url', label: 'Credential link', placeholder: 'https://' },
+    ],
+    title: (x) => x.name,
+    lines: (x) => [x.issuer],
+    link: (x) => x.url,
+  },
 };
 
-// --- The Main Page Component ---
+const SECTIONS = [
+  { kind: 'education', title: 'Education' },
+  { kind: 'experiences', title: 'Experience', description: 'Work, programmes, organisations and volunteering. New entries go to the top.' },
+  { kind: 'publications', title: 'Papers' },
+  { kind: 'awards', title: 'Awards and competitions', description: 'Best paper awards, competition placings and similar.' },
+  { kind: 'certifications', title: 'Certifications' },
+];
+
+const NAV = [['profile', 'Profile'], ...SECTIONS.map((s) => [s.kind, s.title]), ['skills', 'Skills']];
+
+// The add/edit form for one entry, built from its KINDS description.
+const EntryForm = ({ kind, item, onSave, saving }) => {
+  const spec = KINDS[kind];
+  const [v, setV] = useState(() => {
+    const out = { ...item };
+    spec.fields.forEach((f) => { if (f.list) out[f.k] = (item[f.k] || []).join('\n'); });
+    return out;
+  });
+  const submit = (e) => {
+    e.preventDefault();
+    const out = { ...v };
+    spec.fields.forEach((f) => {
+      if (f.list) out[f.k] = String(v[f.k] || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      else if (typeof out[f.k] === 'string') out[f.k] = out[f.k].trim();
+    });
+    onSave(out);
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {spec.fields.map((f) => {
+        const id = `entry-${f.k}`;
+        const common = { id, value: v[f.k] || '', required: f.required, placeholder: f.placeholder, onChange: (e) => setV({ ...v, [f.k]: e.target.value }) };
+        return (
+          <Field key={f.k} label={f.label} htmlFor={id} hint={f.hint} required={f.required}>
+            {f.options ? (
+              <Select {...common}>
+                <option value="">Choose…</option>
+                {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+              </Select>
+            ) : f.rows ? <TextArea {...common} rows={f.rows} /> : <Input {...common} />}
+          </Field>
+        );
+      })}
+      <div className="flex justify-end pt-2">
+        <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+      </div>
+    </form>
+  );
+};
+
+const EntryList = ({ kind, items, onEdit, onDelete }) => {
+  const spec = KINDS[kind];
+  if (!items?.length) return <EmptyState>Nothing here yet.</EmptyState>;
+  return (
+    <ul className="divide-y rule border-y">
+      {items.map((x) => (
+        <li key={x._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[17px] font-semibold">{spec.title(x)}</p>
+            {spec.lines(x).filter(Boolean).map((l, i) => <p key={i} className="text-[14px] muted">{l}</p>)}
+            {spec.link?.(x) && <a href={spec.link(x)} target="_blank" rel="noopener noreferrer" className="link text-[14px]">View credential</a>}
+            {spec.bullets?.(x)?.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px]">
+                {spec.bullets(x).map((b, i) => <li key={i}>{stripHtml(b)}</li>)}
+              </ul>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <button type="button" className={smallQuiet} onClick={() => onEdit(x)}>Edit</button>
+            <button type="button" className={smallDanger} onClick={() => onDelete(x)}>Delete</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 const ManageCvPage = () => {
-  const [cvData, setCvData] = useState(null);
+  const [cv, setCv] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  
-  const [editingItem, setEditingItem] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalType, setModalType] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [notification, setNotification] = useState({ message: '', type: '' });
+  const [loadError, setLoadError] = useState('');
+  const [editing, setEditing] = useState(null); // { kind, item }
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState({ message: '', type: 'success' });
+  const clearToast = useCallback(() => setToast({ message: '', type: 'success' }), []);
+  const ok = (message) => setToast({ message, type: 'success' });
+  const fail = (message) => setToast({ message, type: 'error' });
 
-  const showNotification = (message, type) => setNotification({ message, type });
-
-  const fetchCvData = async () => {
+  const load = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API_BASE_URL}/api/cv`);
-      setCvData(data);
-    } catch (err) { setError('Failed to load CV data.'); } 
-    finally { setLoading(false); }
-  };
+      setCv(data);
+    } catch (err) {
+      console.error('CV load failed:', err);
+      setLoadError('The CV could not be loaded. Check that the server is running, then reload.');
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => { setLoading(true); fetchCvData(); }, []);
+  const setField = (k) => (e) => setCv({ ...cv, [k]: e.target.value });
 
-  const openModal = (type, item = {}) => {
-    setModalType(type);
-    setEditingItem(item);
-    setIsModalOpen(true);
-  };
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditingItem(null);
-  };
-
-  const handleItemSubmit = async (e, endpoint, item) => {
+  const saveProfile = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    const isEditing = !!item._id;
-    const url = isEditing ? `${API_BASE_URL}/api/cv/${endpoint}/${item._id}` : `${API_BASE_URL}/api/cv/${endpoint}`;
-    const method = isEditing ? 'put' : 'post';
+    setSaving(true);
     try {
-      await axios[method](url, item);
-      await fetchCvData();
-      closeModal();
-      showNotification(`${modalType} saved successfully!`, 'success');
-    } catch (err) { showNotification(`Failed to save ${modalType}`, 'error'); }
-    finally { setIsSubmitting(false); }
+      const { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro } = cv;
+      await axios.put(`${API_BASE_URL}/api/cv`, { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro });
+      ok('Profile saved');
+    } catch { fail('Could not save the profile.'); } finally { setSaving(false); }
   };
 
-  const handleItemDelete = async (endpoint, id, itemName) => {
-    if (window.confirm(`Are you sure you want to delete this ${itemName}?`)) {
-      try {
-        await axios.delete(`${API_BASE_URL}/api/cv/${endpoint}/${id}`);
-        await fetchCvData();
-        showNotification(`${itemName} deleted successfully!`, 'success');
-      } catch (err) { showNotification(`Failed to delete ${itemName}`, 'error'); }
-    }
-  };
-  
-  const handleMainDetailsSubmit = async (e) => {
-      e.preventDefault();
-      setIsSubmitting(true);
-      try {
-          const { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro } = cvData;
-          await axios.put(`${API_BASE_URL}/api/cv`, { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro });
-          showNotification('Main details updated successfully!', 'success');
-      } catch (err) { showNotification('Failed to update main details.', 'error'); } 
-      finally { setIsSubmitting(false); }
-  };
-
-  const handleProfilePictureChange = async (e) => {
+  const changePhoto = (e) => {
     const file = e.target.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onloadend = async () => {
-            try {
-                await axios.put(`${API_BASE_URL}/api/cv/profile-picture`, { image: reader.result });
-                await fetchCvData();
-                showNotification('Profile picture updated!', 'success');
-            } catch (err) { showNotification('Failed to upload profile picture.', 'error'); }
-        }
-    }
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        await axios.put(`${API_BASE_URL}/api/cv/profile-picture`, { image: reader.result });
+        await load();
+        ok('Photo updated');
+      } catch { fail('Could not upload the photo.'); }
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleAddSkillCategory = async (e) => {
+  const saveEntry = async (item) => {
+    const { kind } = editing;
+    setSaving(true);
+    try {
+      if (item._id) await axios.put(`${API_BASE_URL}/api/cv/${kind}/${item._id}`, item);
+      else await axios.post(`${API_BASE_URL}/api/cv/${kind}`, item);
+      await load();
+      setEditing(null);
+      ok(`${KINDS[kind].noun[0].toUpperCase()}${KINDS[kind].noun.slice(1)} saved`);
+    } catch { fail(`Could not save the ${KINDS[kind].noun}.`); } finally { setSaving(false); }
+  };
+
+  const deleteEntry = async (kind, item) => {
+    const name = KINDS[kind].title(item);
+    if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/cv/${kind}/${item._id}`);
+      await load();
+      ok('Deleted');
+    } catch { fail(`Could not delete the ${KINDS[kind].noun}.`); }
+  };
+
+  // Skills
+  const addCategory = async (e) => {
     e.preventDefault();
     const category = e.target.elements.category.value.trim();
     if (!category) return;
     try {
-        await axios.post(`${API_BASE_URL}/api/cv/skills/category`, { category });
-        e.target.reset();
-        await fetchCvData();
-        showNotification('Skill category added!', 'success');
-    } catch (err) { showNotification(err.response?.data?.message || 'Failed to add category.', 'error'); }
+      await axios.post(`${API_BASE_URL}/api/cv/skills/category`, { category });
+      e.target.reset();
+      await load();
+      ok('Group added');
+    } catch (err) { fail(err.response?.data?.message || 'Could not add the group.'); }
   };
-
-  const handleAddSkill = async (e, categoryId) => {
+  const deleteCategory = async (cat) => {
+    if (!window.confirm(`Delete the "${cat.category}" group and its ${cat.items.length} skills?`)) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/cv/skills/category/${cat._id}`);
+      await load();
+      ok('Group deleted');
+    } catch { fail('Could not delete the group.'); }
+  };
+  const addSkill = async (e, cat) => {
     e.preventDefault();
     const item = e.target.elements.skill.value.trim();
     if (!item) return;
     try {
-      await axios.post(`${API_BASE_URL}/api/cv/skills/${categoryId}`, { item });
+      await axios.post(`${API_BASE_URL}/api/cv/skills/${cat._id}`, { item });
       e.target.reset();
-      await fetchCvData();
-    } catch (err) { showNotification('Failed to add skill.', 'error'); }
+      await load();
+    } catch { fail('Could not add the skill.'); }
   };
-    
-  const handleDeleteSkill = async (categoryId, itemIndex) => {
-    if (window.confirm('Are you sure you want to delete this skill?')) {
-        try {
-            await axios.delete(`${API_BASE_URL}/api/cv/skills/${categoryId}/${itemIndex}`);
-            await fetchCvData();
-        } catch (err) { showNotification('Failed to delete skill.', 'error'); }
-    }
+  const deleteSkill = async (cat, index) => {
+    try {
+      await axios.delete(`${API_BASE_URL}/api/cv/skills/${cat._id}/${index}`);
+      await load();
+    } catch { fail('Could not remove the skill.'); }
   };
 
-  if (loading) return <div className="flex justify-center p-8"><LoadingSpinner /></div>;
-  if (error) return <div className="text-center text-rose-500 p-8">{error}</div>;
-  if (!cvData) return <div className="text-center text-slate-500 p-8">No CV data found.</div>;
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><LoadingSpinner /></div>;
+  if (loadError || !cv) return <div className="py-6"><p role="alert" className="text-[17px] muted">{loadError || 'No CV found.'}</p></div>;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-12 px-4">
-      <Notification message={notification.message} type={notification.type} onClear={() => setNotification({ message: '', type: '' })} />
-      <h1 className="text-3xl md:text-4xl font-extrabold text-center"><span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500">Manage Your CV</span></h1>
+    <div className="pb-24">
+      <Link to="/admin" className="link text-[14px]">← Admin</Link>
+      <div className="mt-6">
+        <PageHeader
+          eyebrow="Admin"
+          title="CV"
+          description="Everything here appears on the home page. The downloadable PDFs are separate: build them from cv-source."
+        />
+      </div>
 
-      {/* Profile & Main Details */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mb-4">Profile & Main Details</h2>
-        <div className="flex items-center gap-6 mb-6">
-          <img src={cvData.profilePictureUrl} alt="Profile" className="h-24 w-24 rounded-full object-cover ring-4 ring-white shadow-md" />
-          <div>
-            <label htmlFor="profilePicUpload" className="cursor-pointer rounded-full bg-slate-800 px-4 py-2 text-white shadow hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">Change Picture</label>
-            <input type="file" id="profilePicUpload" className="hidden" accept="image/*" onChange={handleProfilePictureChange} />
+      <nav aria-label="CV sections" className="sticky top-16 z-10 -mx-2 mb-8 flex gap-1 overflow-x-auto rounded-full bg-paper/85 p-1.5 backdrop-blur dark:bg-black/85">
+        {NAV.map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="shrink-0 rounded-full px-3.5 py-1.5 text-[14px] muted hover:bg-surface hover:text-ink dark:hover:bg-surface-dark dark:hover:text-ink-dark">{label}</a>
+        ))}
+      </nav>
+
+      <div className="space-y-6">
+        <Panel id="profile" title="Profile" description="Your name, contact details and the words at the top of the home page.">
+          <div className="mb-6 flex items-center gap-5">
+            <img src={cv.profilePictureUrl} alt="Your profile photo" className="h-20 w-20 rounded-full object-cover ring-1 ring-hairline dark:ring-hairline-dark" />
+            <label className={`${smallQuiet} cursor-pointer`}>
+              Change photo
+              <input type="file" accept="image/*" className="sr-only" onChange={changePhoto} />
+            </label>
           </div>
-        </div>
-        <form onSubmit={handleMainDetailsSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input value={cvData.fullName || ''} onChange={e => setCvData({ ...cvData, fullName: e.target.value })} placeholder="Full Name" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-            <input value={cvData.email || ''} onChange={e => setCvData({ ...cvData, email: e.target.value })} placeholder="Email" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-            <input value={cvData.phone || ''} onChange={e => setCvData({ ...cvData, phone: e.target.value })} placeholder="Phone" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-            <input value={cvData.linkedIn || ''} onChange={e => setCvData({ ...cvData, linkedIn: e.target.value })} placeholder="LinkedIn URL" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-            <input value={cvData.github || ''} onChange={e => setCvData({ ...cvData, github: e.target.value })} placeholder="GitHub URL" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
+          <form onSubmit={saveProfile} className="space-y-5">
+            <div className="grid gap-5 md:grid-cols-2">
+              <Field label="Full name" htmlFor="fullName" required><Input id="fullName" value={cv.fullName || ''} onChange={setField('fullName')} required /></Field>
+              <Field label="Headline" htmlFor="headline" hint="Under your name, e.g. iOS developer and AI researcher."><Input id="headline" value={cv.headline || ''} onChange={setField('headline')} /></Field>
+              <Field label="Email" htmlFor="email" required><Input id="email" type="email" value={cv.email || ''} onChange={setField('email')} required /></Field>
+              <Field label="Phone" htmlFor="phone"><Input id="phone" value={cv.phone || ''} onChange={setField('phone')} /></Field>
+              <Field label="LinkedIn" htmlFor="linkedIn"><Input id="linkedIn" value={cv.linkedIn || ''} onChange={setField('linkedIn')} placeholder="https://www.linkedin.com/in/…" /></Field>
+              <Field label="GitHub" htmlFor="github"><Input id="github" value={cv.github || ''} onChange={setField('github')} placeholder="https://github.com/…" /></Field>
+            </div>
+            <Field label="Intro" htmlFor="heroIntro" hint="One or two sentences at the top of the home page.">
+              <TextArea id="heroIntro" rows={2} value={cv.heroIntro || ''} onChange={setField('heroIntro')} />
+            </Field>
+            <Field label="About" htmlFor="aboutMe" required hint="Shown in the About section. Write each paragraph as <p>…</p>.">
+              <TextArea id="aboutMe" rows={8} value={cv.aboutMe || ''} onChange={setField('aboutMe')} className="font-mono text-[13px]" required />
+            </Field>
+            <div className="flex justify-end">
+              <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+            </div>
+          </form>
+        </Panel>
+
+        {SECTIONS.map(({ kind, title, description }) => (
+          <Panel
+            key={kind}
+            id={kind}
+            title={title}
+            description={description}
+            actions={<button type="button" className={smallQuiet} onClick={() => setEditing({ kind, item: {} })}>Add {KINDS[kind].noun}</button>}
+          >
+            <EntryList kind={kind} items={cv[kind]} onEdit={(item) => setEditing({ kind, item })} onDelete={(item) => deleteEntry(kind, item)} />
+          </Panel>
+        ))}
+
+        <Panel id="skills" title="Skills" description="Grouped as they appear on the site. Remove a skill with its ×.">
+          <div className="space-y-4">
+            {cv.skills.map((cat) => (
+              <div key={cat._id} className="rounded-2xl p-5 ring-1 ring-inset ring-hairline dark:ring-hairline-dark">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="text-[17px] font-semibold">{cat.category}</h3>
+                  <button type="button" className={smallDanger} onClick={() => deleteCategory(cat)}>Delete group</button>
+                </div>
+                <ul className="mb-4 flex flex-wrap gap-2">
+                  {cat.items.map((item, i) => (
+                    <li key={`${item}-${i}`} className="inline-flex items-center gap-1 rounded-full bg-surface py-1 pl-3 pr-1 text-[14px] dark:bg-black">
+                      {item}
+                      <button type="button" onClick={() => deleteSkill(cat, i)} aria-label={`Remove ${item}`} className="inline-flex h-6 w-6 items-center justify-center rounded-full muted hover:bg-hairline hover:text-ink dark:hover:bg-hairline-dark dark:hover:text-ink-dark">×</button>
+                    </li>
+                  ))}
+                </ul>
+                <form onSubmit={(e) => addSkill(e, cat)} className="flex gap-2">
+                  <Input name="skill" aria-label={`Add a skill to ${cat.category}`} placeholder="Add a skill" className="!py-2 text-[14px]" />
+                  <button type="submit" className={smallQuiet}>Add</button>
+                </form>
+              </div>
+            ))}
           </div>
-          <input value={cvData.headline || ''} onChange={e => setCvData({ ...cvData, headline: e.target.value })} placeholder="Headline under your name (e.g. iOS developer and AI researcher)" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-          <textarea value={cvData.heroIntro || ''} onChange={e => setCvData({ ...cvData, heroIntro: e.target.value })} placeholder="Short intro for the top of the home page (1 or 2 sentences)" rows="2" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-          <textarea value={cvData.aboutMe || ''} onChange={e => setCvData({ ...cvData, aboutMe: e.target.value })} placeholder="About Me" rows="5" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" />
-          <button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 font-semibold text-white shadow hover:shadow-lg disabled:opacity-60">{isSubmitting ? 'Saving...' : 'Save Main Details'}</button>
-        </form>
-      </section>
+          <form onSubmit={addCategory} className="mt-6 flex gap-2 border-t pt-6 rule">
+            <Input name="category" aria-label="New skill group" placeholder="New group, e.g. Hardware" className="!py-2 text-[14px]" />
+            <button type="submit" className={smallQuiet}>Add group</button>
+          </form>
+        </Panel>
+      </div>
 
-      {/* Experiences */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Experiences</h2><button onClick={() => openModal('experiences')} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700">Add Experience</button></div>
-        <div className="space-y-4">{cvData.experiences.map((item) => (<div key={item._id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-lg font-bold text-slate-900 dark:text-slate-100">{item.title}</p><p className="text-slate-700 dark:text-slate-300">{item.organization} - <span className="text-sm italic">{item.type}</span></p><p className="text-sm text-slate-500">{item.dateRange}</p></div><div className="flex items-center gap-3"><button onClick={() => openModal('experiences', item)} className="text-blue-700 dark:text-cyan-400">Edit</button><button onClick={() => handleItemDelete('experiences', item._id, 'experience')} className="text-rose-600">Delete</button></div></div><ul className="mt-2 list-inside list-disc pl-4 text-slate-700 dark:text-slate-300">{item.responsibilities.map((resp, i) => (<li key={i}>{resp}</li>))}</ul></div>))}</div>
-      </section>
-
-      {/* Skills */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mb-4">Skills</h2>
-        {cvData.skills.map(cat => (<div key={cat._id} className="mb-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700"><h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2">{cat.category}</h3><div className="flex flex-wrap gap-2 mb-3">{cat.items.map((item, index) => (<div key={index} className="flex items-center gap-2 rounded-full bg-slate-200 px-3 py-1 text-sm dark:bg-slate-700"><span className="text-slate-800 dark:text-slate-200">{item}</span><button onClick={() => handleDeleteSkill(cat._id, index)} className="text-rose-500 hover:text-rose-700">&times;</button></div>))}</div><form onSubmit={(e) => handleAddSkill(e, cat._id)} className="flex gap-2"><input name="skill" type="text" placeholder="Add new skill..." className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><button type="submit" className="rounded-full bg-emerald-600 px-3 py-1 text-sm font-semibold text-white shadow hover:bg-emerald-700">+</button></form></div>))}
-        <form onSubmit={handleAddSkillCategory} className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-700"><h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-2">Add New Skill Category</h3><div className="flex gap-2"><input name="category" type="text" placeholder="New Category Name" className="w-full rounded-lg border border-slate-300 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><button type="submit" className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-700">Create</button></div></form>
-      </section>
-
-      {/* Papers */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Papers</h2><button onClick={() => openModal('publications')} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700">Add paper</button></div>
-        <div className="space-y-4">{(cvData.publications || []).map(item => (<div key={item._id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-lg font-bold text-slate-900 dark:text-slate-100">{item.title}</p><p className="text-slate-700 dark:text-slate-300">{item.authors}</p><p className="text-sm text-slate-500">{[item.venue, item.year, item.status].filter(Boolean).join(', ')}</p></div><div className="flex items-center gap-3"><button onClick={() => openModal('publications', item)} className="text-blue-700 dark:text-cyan-400">Edit</button><button onClick={() => handleItemDelete('publications', item._id, 'paper')} className="text-rose-600">Delete</button></div></div></div>))}</div>
-      </section>
-
-      {/* Competitions */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Competitions</h2><button onClick={() => openModal('awards')} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700">Add competition</button></div>
-        <div className="space-y-4">{(cvData.awards || []).map(item => (<div key={item._id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-lg font-bold text-slate-900 dark:text-slate-100">{item.title}</p><p className="text-slate-700 dark:text-slate-300">{[item.result, item.year].filter(Boolean).join(', ')}</p>{item.description && <p className="mt-1 text-sm text-slate-500">{item.description}</p>}</div><div className="flex items-center gap-3"><button onClick={() => openModal('awards', item)} className="text-blue-700 dark:text-cyan-400">Edit</button><button onClick={() => handleItemDelete('awards', item._id, 'competition')} className="text-rose-600">Delete</button></div></div></div>))}</div>
-      </section>
-
-      {/* Certifications */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">Certifications</h2><button onClick={() => openModal('certifications')} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700">Add Certification</button></div>
-        <div className="space-y-4">{cvData.certifications.map(item => (<div key={item._id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-lg font-bold text-slate-900 dark:text-slate-100">{item.name}</p><p className="text-slate-700 dark:text-slate-300">{item.issuer}</p>{item.url && <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline dark:text-cyan-400">View Credential</a>}</div><div className="flex items-center gap-3"><button onClick={() => openModal('certifications', item)} className="text-blue-700 dark:text-cyan-400">Edit</button><button onClick={() => handleItemDelete('certifications', item._id, 'certification')} className="text-rose-600">Delete</button></div></div></div>))}</div>
-      </section>
-
-      {/* Modal Rendering */}
-      {isModalOpen && (<Modal onClose={closeModal}>
-          {modalType === 'experiences' && (<form onSubmit={(e) => handleItemSubmit(e, 'experiences', editingItem)} className="space-y-4"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{editingItem._id ? 'Edit' : 'Add'} Experience</h2><input value={editingItem.title || ''} onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })} placeholder="Title" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.organization || ''} onChange={(e) => setEditingItem({ ...editingItem, organization: e.target.value })} placeholder="Organization" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.dateRange || ''} onChange={(e) => setEditingItem({ ...editingItem, dateRange: e.target.value })} placeholder="Date Range" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><select value={editingItem.type || ''} onChange={(e) => setEditingItem({ ...editingItem, type: e.target.value })} className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required><option value="">Select Type</option><option value="Work">Work</option><option value="Organization">Organization</option><option value="Volunteer">Volunteer</option></select><textarea value={(editingItem.responsibilities || []).join('\n')} onChange={(e) => setEditingItem({ ...editingItem, responsibilities: e.target.value.split('\n') })} placeholder="Responsibilities (one per line)" rows="4" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 font-semibold text-white shadow hover:shadow-lg disabled:opacity-60">{isSubmitting ? 'Saving...' : 'Save'}</button></form>)}
-          {modalType === 'publications' && (<form onSubmit={(e) => handleItemSubmit(e, 'publications', editingItem)} className="space-y-4"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{editingItem._id ? 'Edit' : 'Add'} paper</h2><input value={editingItem.title || ''} onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })} placeholder="Paper title" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.authors || ''} onChange={(e) => setEditingItem({ ...editingItem, authors: e.target.value })} placeholder="Authors, e.g. Rahayu, A., & Teguh, S. P." className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><input value={editingItem.venue || ''} onChange={(e) => setEditingItem({ ...editingItem, venue: e.target.value })} placeholder="Venue, e.g. ICoDiT 2026" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><input value={editingItem.year || ''} onChange={(e) => setEditingItem({ ...editingItem, year: e.target.value })} placeholder="Year" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><input value={editingItem.status || ''} onChange={(e) => setEditingItem({ ...editingItem, status: e.target.value })} placeholder="Status, e.g. Published, Presented, In progress" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><input value={editingItem.url || ''} onChange={(e) => setEditingItem({ ...editingItem, url: e.target.value })} placeholder="Link (optional)" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 font-semibold text-white shadow hover:shadow-lg disabled:opacity-60">{isSubmitting ? 'Saving...' : 'Save'}</button></form>)}
-          {modalType === 'awards' && (<form onSubmit={(e) => handleItemSubmit(e, 'awards', editingItem)} className="space-y-4"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{editingItem._id ? 'Edit' : 'Add'} competition</h2><input value={editingItem.title || ''} onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })} placeholder="Competition name" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.result || ''} onChange={(e) => setEditingItem({ ...editingItem, result: e.target.value })} placeholder="Result, e.g. 3rd place" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><input value={editingItem.year || ''} onChange={(e) => setEditingItem({ ...editingItem, year: e.target.value })} placeholder="Year" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><textarea value={editingItem.description || ''} onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })} placeholder="One sentence on what you did" rows="3" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 font-semibold text-white shadow hover:shadow-lg disabled:opacity-60">{isSubmitting ? 'Saving...' : 'Save'}</button></form>)}
-          {modalType === 'certifications' && (<form onSubmit={(e) => handleItemSubmit(e, 'certifications', editingItem)} className="space-y-4"><h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">{editingItem._id ? 'Edit' : 'Add'} Certification</h2><input value={editingItem.name || ''} onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })} placeholder="Certification Name" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.issuer || ''} onChange={(e) => setEditingItem({ ...editingItem, issuer: e.target.value })} placeholder="Issuing Organization" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" required /><input value={editingItem.url || ''} onChange={(e) => setEditingItem({ ...editingItem, url: e.target.value })} placeholder="Credential URL" className="w-full rounded-lg border border-slate-300 p-2 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200" /><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 font-semibold text-white shadow hover:shadow-lg disabled:opacity-60">{isSubmitting ? 'Saving...' : 'Save'}</button></form>)}
-      </Modal>)}
+      {editing && (
+        <Modal title={`${editing.item._id ? 'Edit' : 'Add'} ${KINDS[editing.kind].noun}`} onClose={() => setEditing(null)}>
+          <EntryForm kind={editing.kind} item={editing.item} onSave={saveEntry} saving={saving} />
+        </Modal>
+      )}
+      <Toast message={toast.message} type={toast.type} onClear={clearToast} />
     </div>
   );
 };

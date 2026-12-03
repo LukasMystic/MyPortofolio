@@ -12,13 +12,14 @@ const cvData = {
   heroIntro:
     'Junior iOS Developer at the Apple Developer Academy @BINUS and research assistant at BINUS University. I build apps in Swift and SwiftUI, and I publish machine learning research.',
   aboutMe: [
-    '<p>I build iOS apps at the Apple Developer Academy @BINUS and do machine learning research at BINUS University, where I study Computer Science (GPA 3.99).</p>',
-    '<p>I like technology that makes everyday life more accessible, from a sign-language app for a Deaf-run café to poverty maps that guide where help goes.</p>',
+    '<p>I build iOS apps for people that most apps leave out. At the Apple Developer Academy @BINUS I made six apps in ten months, among them Tangie, an iPhone app and App Clip that helps hearing visitors greet the staff of a Deaf-run cafe in Indonesian Sign Language. I was its tech lead in a team of six, handling the releases and the on-device sign recognition model.</p>',
+    '<p>I also do machine learning research at BINUS University, where I study Computer Science (GPA 3.99), so I am at home taking a model from a notebook to a phone. Three conference papers so far, two as corresponding author, and a Best Paper award for a pipeline where I locked the test set before generating any training data.</p>',
+    '<p>Away from the keyboard I like to teach. As a C trainer at BNCC Malang I helped grow the classes from 53 to 191 members.</p>',
   ].join(''),
 
   education: [
-    { institution: 'Apple Developer Academy @BINUS', degree: 'iOS Development and App Design', dateRange: 'Mar 2026 to Dec 2026' },
-    { institution: 'BINUS University', degree: 'Computer Science, GPA 3.99 / 4.00', dateRange: '2023 to 2027' },
+    { institution: 'Apple Developer Academy @BINUS', degree: 'iOS Development and App Design', dateRange: 'Mar 2026 to present' },
+    { institution: 'BINUS University', degree: 'Computer Science, Intelligent Systems stream, GPA 3.99 / 4.00', dateRange: '2023 to 2027' },
     { institution: 'SMAS K Kolese Santo Yusup', degree: 'Mathematics and Natural Sciences', dateRange: '2020 to 2023' },
   ],
 
@@ -30,7 +31,7 @@ const cvData = {
       type: 'Work',
       responsibilities: [
         'Selected for a cohort with an acceptance rate of about 1.43%. I build iOS apps in multidisciplinary teams through Challenge-Based Learning.',
-        '<b>Tangie</b> (Challenge 7): tech lead and DevOps for a team of six building an iPhone app and App Clip that gets hearing visitors to a Deaf-run café ready for a first hello in BISINDO, Indonesian Sign Language. I owned CI, releases, the Xcode project and shared Swift modules, prepared the sign data (MediaPipe landmarks), later took over the on-device sign-recognition model, and hosted a Swift Vapor server on Azure. Shown at the Academy exhibition in November 2026.',
+        '<b>Tangie</b> (Challenge 7, on the App Store): tech lead and DevOps for a team of six building an iPhone app and App Clip that gets hearing visitors to a Deaf-run café ready for a first hello in BISINDO, Indonesian Sign Language. I owned CI, releases, the Xcode project and shared Swift modules, prepared the sign data (MediaPipe landmarks), later took over the on-device sign-recognition model, and hosted a Swift Vapor server on Azure. Shown at the Academy exhibition in November 2026.',
         '<b>The Red Door</b> (Challenge 6): designed and built alone a three-phase 2D boss-fight demo in Unity 6 in about ten working days.',
         '<b>duAR</b> (Challenge 5): an AR app that lets children aged 9 to 11 run the elephant-toothpaste reaction safely in 3D. I designed the ERD and data flow, built the Entity Component System in RealityKit, bridged it to a lightweight TCA-style state layer, and merged the team\'s features into one app for exhibition day.',
         '<b>Cubby</b> (Challenge 4): a co-play body-safety storybook game for parents and young children, built in SpriteKit and SwiftUI with MVVM and Combine. It has branching choices, multiple endings and English and Indonesian text, and we validated it with usability testing.',
@@ -47,8 +48,19 @@ const cvData = {
         'Contributed to 5+ AI research projects, including sentiment analysis, building-damage detection and Alzheimer\'s disease detection, with datasets of 100,000+ samples.',
         'Led a study on improving decision trees with stacking ensembles for sentiment analysis, published at ICCSCI 2025.',
         'Corresponding author of two papers on spatial poverty analysis across Java\'s 119 regencies and cities, accepted at ICoDiT 2026 (Springer CCIS) under a BINUS International Research grant. Built the reproducible R pipeline and presented both.',
-        'Built a length-aware stacking ensemble (SVM, random forest, XGBoost) for predicting the antimalarial activity of ultra-short peptides; it won the Best Paper Award at ICPAPS 2026, Universitas Gadjah Mada.',
-        'Thesis in progress: MSLSAM, a lightweight prompt-injection detector that reads the hidden-layer states of Llama-3-8B-Instruct, targeting an attack success rate under 5% and a false-positive rate under 10%.',
+        'Built a length-aware stacking ensemble (SVM, random forest, XGBoost) for predicting the antimalarial activity of ultra-short peptides, with the Faculty of Pharmacy at Universitas Surabaya. As corresponding author I wrote the pipeline, the leak controls and the eight-test battery that probes what the model learned; the paper won the Best Paper Award at ICPAPS 2026, Universitas Gadjah Mada.',
+        'Thesis in progress: MSLSAM, a lightweight prompt-injection detector that reads the hidden-layer states of Llama-3-8B-Instruct, written with Kezia Karen Amelia.',
+      ],
+    },
+    {
+      title: 'IoT track participant',
+      organization: 'Samsung Innovation Campus Batch 8',
+      dateRange: 'Oct 2026 to present',
+      type: 'Program',
+      responsibilities: [
+        'In a team of four, building a wearable that guides blind and low-vision commuters through Jakarta train stations, with nothing installed in the station.',
+        'Passed two selection stages. In Stage 3 the team builds the physical device on ESP32.',
+        'I handle MQTT messaging and the Python dashboard, wire the hardware, and train the models that classify the ground and read the guiding blocks.',
       ],
     },
     {
@@ -57,7 +69,7 @@ const cvData = {
       dateRange: 'Aug 2024 to Feb 2025',
       type: 'Work',
       responsibilities: [
-        'Co-taught 13 sessions across 3 classes and helped 70+ students with programming assignments and debugging.',
+        'Co-taught 13 lab sessions across 3 classes of 70+ first-year students in programming and data structures.',
         'Gave feedback on student projects and kept the computer lab fully working during practical sessions.',
       ],
     },
@@ -106,6 +118,13 @@ const cvData = {
 
   publications: [
     {
+      title: 'Initial Evaluation of a Length-Aware Machine Learning Pipeline for the Discovery of Ultra-Short Antimalarial Peptides',
+      authors: 'Yuniarta, T. A., Giovanno, D. B., & Teguh, S. P.',
+      venue: 'International Conference on Pharmaceutical and Pharmaceutical Sciences (ICPAPS 2026), Universitas Gadjah Mada',
+      year: '2026',
+      status: 'Presented, Best Paper Award',
+    },
+    {
       title: 'Agglomeration Shadows and the Limits of Spillover-Aware Poverty Targeting in Java, Indonesia',
       authors: 'Rahayu, A., & Teguh, S. P.',
       venue: '1st International Conference on Computing and Digital Technology (ICoDiT 2026), Springer CCIS',
@@ -141,18 +160,6 @@ const cvData = {
       result: '3rd place',
       year: '2026',
       description: 'Southeast Asia-wide. Team leader, forecasting food-system resilience.',
-    },
-    {
-      title: 'Samsung Innovation Campus Batch 8, IoT',
-      result: 'Advanced to Stage 3',
-      year: '2026',
-      description: 'A wearable guide for blind commuters in train stations. I own MQTT and the dashboard.',
-    },
-    {
-      title: 'Data Slayer 4.0 Machine Learning Competition',
-      result: 'In progress',
-      year: '2026',
-      description: 'Computer vision. I lead modelling.',
     },
   ],
 

@@ -3,7 +3,7 @@ import {
   getCvData, updateCvData, updateProfilePicture,
   addEducation, updateEducation, deleteEducation,
   addExperience, updateExperience, deleteExperience,
-  addSkillCategory, addSkillToCategory, deleteSkillFromCategory,
+  addSkillCategory, deleteSkillCategory, addSkillToCategory, deleteSkillFromCategory,
   addCertification, updateCertification, deleteCertification,
   addPublication, updatePublication, deletePublication,
   addAward, updateAward, deleteAward,
@@ -26,6 +26,8 @@ router.route('/experiences/:id').put(protect, updateExperience).delete(protect, 
 
 // Skill routes
 router.route('/skills/category').post(protect, addSkillCategory); // Added route for new categories
+// Must come before '/skills/:categoryId/:itemIndex', which would otherwise match it.
+router.route('/skills/category/:id').delete(protect, deleteSkillCategory);
 router.route('/skills/:id').post(protect, addSkillToCategory);
 router.route('/skills/:categoryId/:itemIndex').delete(protect, deleteSkillFromCategory);
 

@@ -115,6 +115,17 @@ export const addSkillToCategory = async (req, res) => {
         res.status(201).json(category);
     } catch (error) { res.status(400).json({ message: 'Error adding skill', error }); }
 };
+export const deleteSkillCategory = async (req, res) => {
+    try {
+        const cv = await CV.findOne();
+        const category = cv?.skills.id(req.params.id);
+        if (!category) return res.status(404).json({ message: 'Skill category not found' });
+        category.deleteOne();
+        await cv.save();
+        res.json(cv);
+    } catch (error) { res.status(400).json({ message: 'Error deleting skill category' }); }
+};
+
 export const deleteSkillFromCategory = async (req, res) => {
     const { categoryId, itemIndex } = req.params;
     try {

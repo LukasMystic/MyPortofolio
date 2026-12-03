@@ -1,4 +1,13 @@
+// Four in a row: tic-tac-toe on a 6 x 6 board, with three blocked squares each game.
+// The computer plays O with minimax search (alpha-beta, a transposition table and move ordering).
 import React, { useState, useEffect, useRef } from "react";
+
+// An X or an O, drawn as a line icon so it scales with the square.
+const Mark = ({ m, className = "" }) => (
+  <svg viewBox="0 0 24 24" className={`h-[52%] w-[52%] ${className}`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+    {m === "X" ? <path d="M5 5l14 14M19 5L5 19" /> : <circle cx="12" cy="12" r="7.5" />}
+  </svg>
+);
 
 export default function Game() {
   const size = 6; // 6x6 grid
@@ -16,6 +25,9 @@ export default function Game() {
   const [blocked, setBlocked] = useState([]);
   const [audio, setAudio] = useState({});
   const [lastMove, setLastMove] = useState(null);
+  const [winLine, setWinLine] = useState(null);
+  const [score, setScore] = useState({ X: 0, O: 0, Draw: 0 });
+  const [sound, setSound] = useState(true);
 
   // transposition table cached across a single game to speed minimax
   const tt = useRef(new Map());
@@ -68,6 +80,21 @@ export default function Game() {
     }
   }
 
+  const play = (name) => {
+    const a = audio[name];
+    if (!sound || !a) return;
+    a.currentTime = 0;
+    a.play().catch(() => {}); // browsers may refuse until the page has been clicked
+  };
+
+  // Ends the game: records the result, the winning line and the running score.
+  function finish(result, b) {
+    setWinner(result);
+    setWinLine(result === "Draw" ? null : lines.find((l) => l.every((i) => b[i] === result)) || null);
+    setScore((s) => ({ ...s, [result]: s[result] + 1 }));
+    play(result === "Draw" ? "draw" : "win");
+  }
+
   function checkWinner(newBoard) {
     for (let line of lines) {
       const [a, ...rest] = line;
@@ -83,6 +110,8 @@ export default function Game() {
   }
 
   function resetGame(mode = gameMode) {
+    if (mode !== gameMode) setScore({ X: 0, O: 0, Draw: 0 }); // a new mode starts a new tally
+    setWinLine(null);
     setBoard(Array(size * size).fill(null));
     setIsXNext(true);
     setWinner(null);
@@ -109,7 +138,7 @@ export default function Game() {
 
   function handleCellClick(index) {
     if (board[index] || winner || isThinking || blocked.includes(index)) return;
-    if (audio.click) audio.click.play();
+    play("click");
 
     if (gameMode === "pvp") {
       const newBoard = [...board];
@@ -118,9 +147,7 @@ export default function Game() {
       setLastMove(index);
       const result = checkWinner(newBoard);
       if (result) {
-        setWinner(result);
-        if (audio.win && result !== "Draw") audio.win.play();
-        if (audio.draw && result === "Draw") audio.draw.play();
+        finish(result, newBoard);
       } else setIsXNext(!isXNext);
     } else {
       // Player always X; AI is O
@@ -130,9 +157,7 @@ export default function Game() {
       setLastMove(index);
       let result = checkWinner(newBoard);
       if (result) {
-        setWinner(result);
-        if (audio.win && result !== "Draw") audio.win.play();
-        if (audio.draw && result === "Draw") audio.draw.play();
+        finish(result, newBoard);
         return;
       }
       // AI turn
@@ -144,9 +169,7 @@ export default function Game() {
         setLastMove(aiMove);
         result = checkWinner(newBoard);
         if (result) {
-          setWinner(result);
-          if (audio.win && result !== "Draw") audio.win.play();
-          if (audio.draw && result === "Draw") audio.draw.play();
+          finish(result, newBoard);
         }
         setIsThinking(false);
       }, THINK_DELAY);
@@ -355,142 +378,121 @@ export default function Game() {
     return best !== undefined ? best : (empties.length ? empties[0] : -1);
   }
 
+  // --- View -------------------------------------------------------------------------------------
+  const vsComputer = gameMode === "pve";
+  const names = vsComputer ? { X: "You", O: "Computer" } : { X: "X", O: "O" };
+  const winSet = new Set(winLine || []);
+
+  let status;
+  if (winner === "Draw") status = "A draw";
+  else if (winner) status = vsComputer ? (winner === "X" ? "You win" : "The computer wins") : `${winner} wins`;
+  else if (isThinking) status = "The computer is thinking";
+  else status = vsComputer ? "Your move" : `${isXNext ? "X" : "O"} to move`;
+
+  const turn = isXNext || vsComputer ? "X" : "O";
+  const cellLabel = (i) => {
+    const where = `Row ${Math.floor(i / size) + 1}, column ${(i % size) + 1}`;
+    if (blocked.includes(i)) return `${where}, blocked`;
+    if (board[i]) return `${where}, ${board[i]}${winSet.has(i) ? ", part of the winning line" : ""}`;
+    return `${where}, empty`;
+  };
+
+  const segment = (active) =>
+    `rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors ${
+      active ? "bg-white text-ink shadow-sm dark:bg-black dark:text-ink-dark" : "muted hover:text-ink dark:hover:text-ink-dark"
+    }`;
+
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800">
-      {/* Local keyframes */}
+    <div className="mx-auto w-full max-w-[34rem]">
       <style>{`
-        @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 60% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
-        @keyframes pulseGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4) } 50% { box-shadow: 0 0 0 8px rgba(59,130,246,0) } }
-        @keyframes dots { 0% { content: ''; } 33% { content: '.'; } 66% { content: '..'; } 100% { content: '...'; } }
-        .thinking:after { content: ''; animation: dots 1.2s steps(3,end) infinite; }
-        .cell-pop { animation: popIn 200ms ease-out; }
-        .modal-pop { animation: popIn 240ms ease-out; }
+        @keyframes mark-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .mark-in { animation: mark-in 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+        .reduce-motion .mark-in { animation: none; }
+        @media (prefers-reduced-motion: reduce) { .mark-in { animation: none; } }
+        .cell-blocked { background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(0,0,0,0.07) 7px 9px); }
+        .dark .cell-blocked { background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(255,255,255,0.08) 7px 9px); }
       `}</style>
 
-      <div className="w-full max-w-md mx-auto">
-        <h1 className="text-2xl md:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-slate-100 mb-6 text-center">
-          Tic Tac Toe 6×6
-        </h1>
-        <p className="text-sm md:text-base text-center text-slate-600 dark:text-slate-400 mb-6">
-          Get 4 in a row to win!
-        </p>
-
-        {/* Decorative glow behind grid */}
-        <div className="relative flex justify-center mb-6">
-          <div className="pointer-events-none absolute -z-10 h-48 w-48 md:h-64 md:w-64 rounded-full bg-blue-400/20 blur-3xl" />
-
-          {/* Responsive grid container */}
-          <div className="w-full max-w-sm md:max-w-md lg:max-w-lg">
-            <div className="grid grid-cols-6 gap-1 md:gap-2 w-full aspect-square">
-              {board.map((cell, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleCellClick(i)}
-                  disabled={blocked.includes(i) || !!winner || isThinking}
-                  className={`
-                    aspect-square w-full rounded-md border transition-all duration-150
-                    flex items-center justify-center
-                    text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl font-bold
-                    ${
-                      blocked.includes(i)
-                        ? 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600 dark:border-slate-700'
-                        : cell
-                        ? 'bg-white text-slate-900 border-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 cell-pop shadow-sm'
-                        : 'bg-slate-50 text-slate-900 border-slate-200 hover:bg-white hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
-                    }
-                  `}
-                  aria-label={`cell-${i}`}
-                >
-                  {cell || (blocked.includes(i) ? "✖" : "")}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* Mode and controls */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Opponent" className="inline-flex rounded-full bg-surface p-1 dark:bg-surface-dark">
+          <button type="button" aria-pressed={vsComputer} onClick={() => !vsComputer && resetGame("pve")} className={segment(vsComputer)}>Play the computer</button>
+          <button type="button" aria-pressed={!vsComputer} onClick={() => vsComputer && resetGame("pvp")} className={segment(!vsComputer)}>Two players</button>
         </div>
-
-        <div className="text-center mb-6">
-          {winner ? (
-            winner === "Draw" ? (
-              <p className="text-lg md:text-xl font-semibold text-slate-700 dark:text-slate-200">It's a Draw! 🤝</p>
-            ) : (
-              <p className="text-lg md:text-xl font-semibold text-slate-700 dark:text-slate-200">
-                Winner: <span className="text-2xl">{winner}</span> 🎉
-              </p>
-            )
-          ) : (
-            <p className="text-base md:text-lg text-slate-700 dark:text-slate-300">
-              {isThinking ? (
-                <span className="thinking">AI is thinking</span>
-              ) : (
-                <>
-                  Next Turn: <span className="font-semibold text-xl">{isXNext ? "X" : "O"}</span>
-                </>
-              )}
-            </p>
-          )}
+        <div className="flex gap-2">
+          <button type="button" aria-pressed={sound} onClick={() => setSound((v) => !v)} className="btn-quiet !px-3.5 !py-1.5 text-[14px]">
+            {sound ? "Sound on" : "Sound off"}
+          </button>
+          <button type="button" onClick={() => resetGame(gameMode)} className="btn-quiet !px-3.5 !py-1.5 text-[14px]">New game</button>
         </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
-          <button
-            onClick={() => resetGame("pvp")}
-            className={`w-full sm:w-auto rounded-full px-6 py-3 text-sm md:text-base font-semibold shadow transition-all duration-200 ${
-              gameMode === 'pvp'
-                ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg'
-                : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600'
-            }`}
-          >
-            👥 2 Players
-          </button>
-          <button
-            onClick={() => resetGame("pve")}
-            className={`w-full sm:w-auto rounded-full px-6 py-3 text-sm md:text-base font-semibold shadow transition-all duration-200 ${
-              gameMode === 'pve'
-                ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg'
-                : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600'
-            }`}
-          >
-            🤖 vs AI
-          </button>
-          <button
-            onClick={() => resetGame(gameMode)}
-            className="w-full sm:w-auto rounded-full bg-emerald-500 px-6 py-3 text-sm md:text-base font-semibold text-white shadow hover:bg-emerald-600 transition-all duration-200"
-          >
-            🔄 Restart
-          </button>
-        </div>
-
-        <p className="text-xs md:text-sm text-center text-slate-500 dark:text-slate-400 px-4">
-          💡 Some cells are blocked (✖) each game for extra challenge! AI is tuned to be extremely strong but still beatable with careful play.
-        </p>
       </div>
 
-      {winner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="modal-pop relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white/90 p-6 text-center shadow-2xl backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
-            <div className="absolute -top-12 left-1/2 -translate-x-1/2 h-24 w-24 rounded-full bg-gradient-to-tr from-blue-500 via-cyan-400 to-emerald-400 opacity-60 blur" />
-            <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-slate-100 mb-2">
-              {winner === 'Draw' ? "It's a Draw! 🤝" : `${winner} Wins! 🎉`}
-            </h2>
-            <p className="text-sm md:text-base text-slate-600 dark:text-slate-400 mb-6">
-              {winner === 'Draw' ? 'Great match!' : 'Congratulations!'} Want to play again?
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={() => resetGame(gameMode)}
-                className="rounded-full bg-emerald-500 px-6 py-3 text-sm md:text-base font-semibold text-white shadow hover:bg-emerald-600 transition-all duration-200"
-              >
-                🔄 Play Again
-              </button>
-              <button
-                onClick={() => resetGame('pvp')}
-                className="rounded-full border border-slate-200 bg-white/80 px-6 py-3 text-sm md:text-base font-semibold text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 transition-all duration-200"
-              >
-                👥 2 Players
-              </button>
+      {/* Status and score */}
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <p aria-live="polite" className="text-[21px] font-semibold tracking-heading">
+          {status}
+          {isThinking && <span className="muted">…</span>}
+        </p>
+        <dl className="flex gap-4 text-right text-[13px] muted">
+          {[["X", names.X], ["Draw", "Draws"], ["O", names.O]].map(([k, label]) => (
+            <div key={k}>
+              <dt>{label}</dt>
+              <dd className="text-[17px] font-semibold tabular-nums text-ink dark:text-ink-dark">{score[k]}</dd>
             </div>
-          </div>
+          ))}
+        </dl>
+      </div>
+
+      {/* Board */}
+      <div className="grid grid-cols-6 gap-1.5 rounded-[24px] bg-surface p-2 sm:gap-2 sm:p-3 dark:bg-surface-dark" aria-label="Game board, 6 by 6" role="group">
+        {board.map((cell, i) => {
+          const isBlocked = blocked.includes(i);
+          const isWin = winSet.has(i);
+          const playable = !cell && !isBlocked && !winner && !isThinking;
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => handleCellClick(i)}
+              disabled={!playable}
+              aria-label={cellLabel(i)}
+              className={`group relative flex aspect-square items-center justify-center rounded-xl transition-colors duration-150 sm:rounded-2xl ${
+                isBlocked
+                  ? "cell-blocked cursor-not-allowed ring-1 ring-inset ring-hairline dark:ring-hairline-dark"
+                  : isWin
+                  ? "bg-ink text-white dark:bg-ink-dark dark:text-black"
+                  : cell
+                  ? `bg-white text-ink dark:bg-black dark:text-ink-dark ${winner ? "opacity-50" : ""}`
+                  : `bg-white/70 text-ink hover:bg-white dark:bg-black/50 dark:text-ink-dark dark:hover:bg-black ${playable ? "cursor-pointer" : "cursor-default"}`
+              } ${lastMove === i && !winner && cell ? "ring-2 ring-inset ring-graphite/50 dark:ring-graphite-dark/60" : ""}`}
+            >
+              {cell && <Mark m={cell} className="mark-in" />}
+              {playable && <Mark m={turn} className="opacity-0 transition-opacity group-hover:opacity-20 group-focus-visible:opacity-20" />}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* After the game */}
+      {winner && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-white p-4 pl-5 ring-1 ring-hairline dark:bg-surface-dark dark:ring-hairline-dark">
+          <p className="text-[15px]">
+            {winner === "Draw"
+              ? "Nobody got four in a row."
+              : vsComputer && winner === "X"
+              ? "Nicely done. The computer looks four moves ahead, so that took some planning."
+              : vsComputer
+              ? "It saw that one coming. Try opening near the middle."
+              : `Four in a row for ${winner}.`}
+          </p>
+          <button type="button" onClick={() => resetGame(gameMode)} className="btn-primary !py-2">Play again</button>
         </div>
       )}
+
+      <p className="mt-6 text-[14px] leading-relaxed muted">
+        Line up four marks across, down or diagonally. Three squares are blocked at random each game.
+        {vsComputer ? " You play X and move first." : " X moves first."}
+      </p>
     </div>
   );
 }

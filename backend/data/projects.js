@@ -19,6 +19,7 @@ const projects = [
     role: 'Tech lead, DevOps and data',
     team: '6 people',
     stack: ['SwiftUI', 'TCA', 'App Clips', 'MediaPipe', 'Core ML', 'Vapor', 'Azure'],
+    links: [{ label: 'Download on the App Store', url: 'https://apps.apple.com/id/app/tangie/id6834005899' }],
     shortDescription:
       'An iPhone app and App Clip that gets hearing visitors to a Deaf-run café ready for a first hello in BISINDO, checking their signing on the device.',
     gallery: [
@@ -92,11 +93,49 @@ const projects = [
 </ul>`,
   },
   {
+    title: 'Finding antimalarial peptides worth synthesising',
+    track: 'Research',
+    isFeatured: true,
+    date: '2026-11-05',
+    thumbnailUrl: '/covers/peptide.jpg',
+    role: 'Corresponding author, pipeline and analysis',
+    team: 'With the Faculty of Pharmacy, Universitas Surabaya',
+    stack: ['Python', 'scikit-learn', 'XGBoost', 'QSAR descriptors', 'Stacking ensembles'],
+    shortDescription:
+      'A machine learning pipeline that ranks ultra-short peptides, 2 to 7 amino acids, by their likely antimalarial activity. It won the Best Paper Award at ICPAPS 2026.',
+    gallery: [
+      img('/projects/peptide/workflow.jpg', 1600, 1268, 'The pipeline, from raw sequences to ranked candidates'),
+    ],
+    description: `
+<p>Malaria parasites are becoming resistant to the drugs that treat them, so the search is on for new kinds of molecule. Ultra-short peptides, chains of just 2 to 7 amino acids, are promising because they are cheap to make in a lab. The problem is that only a handful have ever been confirmed to work, which leaves almost nothing for a model to learn from.</p>
+<p>Chemists cannot synthesise and test every candidate, so they need a shortlist. This pipeline produces one: it scores a peptide from its sequence alone and ranks the candidates most worth making.</p>
+<h2>The problem</h2>
+<p>After cleaning the public databases, 41 confirmed active peptides were left in that length range. A model that learns from so few examples will usually memorise them, and a careless setup lets test sequences leak into training, which makes the results look far better than they are.</p>
+<h2>How it works</h2>
+<ul>
+<li>The test set is locked before anything else happens, and every sequence in it goes on an exclusion list. Nothing generated later can match one.</li>
+<li>Training data is grown from the real peptides by swapping single amino acids for chemically similar ones, and by building near-miss negatives that break the active motif.</li>
+<li>Each peptide becomes a vector of 41 numbers describing its chemistry: size, charge, how greasy it is, how it would sit in a membrane.</li>
+<li>Three models (a support vector machine, a random forest and gradient-boosted trees) vote, and a fourth model learns how to weigh their votes.</li>
+<li>Each peptide length gets its own decision threshold instead of a single cutoff, because a 2-residue peptide and a 7-residue one score on different scales.</li>
+</ul>
+<h2>What I did</h2>
+<ul>
+<li>Built the whole pipeline, from cleaning the sequences to the final ranking, and wrote the paper as corresponding author with pharmacy researchers at Universitas Surabaya.</li>
+<li>Designed the leak controls, then verified after the fact that no training sequence appeared in the test set.</li>
+<li>Wrote an eight-test battery that probes what the model actually learned, including scrambling sequences, scoring 500 random junk peptides, and swapping one amino acid at a time.</li>
+<li>Scored every possible 2-residue and 4-residue peptide, 160,400 in all, rather than sampling, since the search space is small enough to cover completely.</li>
+</ul>
+<h2>Result</h2>
+<p>The model is right about 88 percent of the time overall, and rejects random junk sequences in 98 percent of cases. It nominated three peptides as the strongest candidates for synthesis, stable across repeated runs.</p>
+<p>The forensic tests also showed what it cannot do. Shuffling a sequence barely changes its score, so the model reads a peptide's overall composition rather than the order of its amino acids, and it is weakest on 3-residue peptides, where only five distinct examples exist to learn from. Reporting those limits is part of the work: the paper won the Best Paper Award at ICPAPS 2026, Universitas Gadjah Mada.</p>`,
+  },
+  {
     title: 'RASIO 10.0: forecasting food-system resilience',
     track: 'Research',
     isFeatured: true,
     date: '2026-10-10',
-    thumbnailUrl: '/covers/rasio.svg',
+    thumbnailUrl: '/covers/rasio.jpg', // winners slide from the closing ceremony, 10 October 2026
     role: 'Team leader, validation and modelling',
     team: '2 people',
     stack: ['Python', 'pandas', 'scikit-learn', 'Gradient boosting', 'Kaggle'],
@@ -267,12 +306,8 @@ const projects = [
     shortDescription:
       'An iPhone app that teaches chess tactics as short puzzles, with arrows that show your mistakes on the board.',
     gallery: [
-      img('/projects/checkmate/screens-1.jpg', 404, 1400, 'Home and lesson library'),
-      img('/projects/checkmate/screens-2.jpg', 530, 1400),
-      img('/projects/checkmate/screens-3.jpg', 390, 1400),
-      img('/projects/checkmate/screens-4.jpg', 518, 1400),
-      img('/projects/checkmate/screens-5.jpg', 513, 1400),
-      img('/projects/checkmate/screens-6.jpg', 517, 1400),
+      img('/projects/checkmate/screens-3.jpg', 390, 1400, 'Home, with the full lesson library'),
+      img('/projects/checkmate/screens-4.jpg', 518, 1400, 'The library filtered to easy lessons'),
     ],
     description: `
 <p>CheckMate teaches chess tactics as short puzzle levels: pins, forks, skewers, discovered attacks, the windmill, double check and smothered mate. You play the move you think is right, and the board shows you what happened.</p>
@@ -303,7 +338,7 @@ const projects = [
     shortDescription:
       'An AR companion dog that helps you ground yourself when stress takes over. My first Academy challenge.',
     gallery: [
-      img('/projects/zen-buddy/icon.jpg', 600, 600, 'App icon'),
+      img('/projects/zen-buddy/icon.jpg', 720, 720, 'App icon'),
       img('/projects/zen-buddy/ar-1.jpg', 603, 1311, 'The companion in your room'),
       img('/projects/zen-buddy/ar-2.jpg', 603, 1311, 'Play with it by touch or voice'),
     ],

@@ -91,6 +91,7 @@ function App() {
             <Route element={<ProtectedRoute isAuthenticated={isAuthenticated} />}>
               <Route path="/admin" element={<Padded><AdminPage /></Padded>} />
               <Route path="/admin/cv" element={<Padded><ManageCvPage /></Padded>} />
+              <Route path="/admin/project/new" element={<Padded><EditProjectPage /></Padded>} />
               <Route path="/admin/project/edit/:id" element={<Padded><EditProjectPage /></Padded>} />
             </Route>
 
