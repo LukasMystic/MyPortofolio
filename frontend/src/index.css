@@ -1,116 +1,105 @@
 /* ==========================================================================
-   1. TAILWIND & BASE IMPORTS
+   1. TAILWIND
    ========================================================================== */
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ==========================================================================
-   2. GLOBAL LAYOUT & THEME VARIABLES
+   2. BASE — Apple-style system type on a quiet page. Tokens live in
+   tailwind.config.js; DESIGN.md explains them.
    ========================================================================== */
-
-:root {
-  /* Site Backgrounds */
-  --bg-color-light: #f9fafb;
-  --bg-color-dark: #0b1220;
-
-  /* Custom Scrollbar Colors */
-  --scrollbar-thumb-start: #2563eb;
-  --scrollbar-thumb-end: #06b6d4;
-  --scrollbar-thumb-hover-start: #1d4ed8;
-  --scrollbar-thumb-hover-end: #0891b2;
+@layer base {
+  html {
+    background-color: #FBFBFD;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+  html.dark { background-color: #000000; color-scheme: dark; }
+  /* Scroll-linked animations measure against the page root, so it needs a position */
+  html { position: relative; }
+  body, #root { min-height: 100%; width: 100%; }
+  body { @apply bg-paper text-ink font-sans dark:bg-paper-dark dark:text-ink-dark; }
+  ::selection { background: rgba(70, 70, 216, 0.18); }
+  :focus-visible { outline: 2px solid #4646D8; outline-offset: 3px; border-radius: 6px; }
+  .dark :focus-visible { outline-color: #8A8CFF; }
 }
 
-html {
-  height: 100%;
-  width: 100%;
-  background-color: var(--bg-color-light);
+@layer components {
+  /* Pill buttons, Apple-store style */
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors duration-200; }
+  .btn-primary { @apply btn bg-ink text-white hover:bg-[#333336] dark:bg-ink-dark dark:text-black dark:hover:bg-white; }
+  .btn-quiet { @apply btn text-ink ring-1 ring-inset ring-hairline hover:bg-surface dark:text-ink-dark dark:ring-hairline-dark dark:hover:bg-surface-dark; }
+  .link { @apply text-research underline-offset-4 hover:underline dark:text-research-dark; }
+  .section-title { @apply text-3xl md:text-[40px] font-semibold tracking-heading leading-tight text-ink dark:text-ink-dark; }
+  .muted { @apply text-graphite dark:text-graphite-dark; }
+  .rule { @apply border-hairline dark:border-hairline-dark; }
+  .track-dot { @apply inline-block h-2 w-2 shrink-0 rounded-full; }
 }
 
-.dark html {
-  background-color: var(--bg-color-dark);
+/* The one orchestrated moment: the two hero lines arrive in turn. */
+@keyframes hero-line {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.hero-line { animation: hero-line 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.hero-line-2 { animation-delay: 0.35s; }
+.hero-rest { animation: hero-line 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s both; }
+/* Hero cover wall: each row holds the covers twice and slides by half its width, forever. */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 60s linear infinite; }
+.marquee-reverse { animation-direction: reverse; animation-duration: 70s; }
+.group:hover > .marquee, .group:focus-within > .marquee { animation-play-state: paused; }
+
+/* Colour fields drifting behind the hero */
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.1); }
+  66% { transform: translate(-30px, 20px) scale(0.95); }
+}
+.blob { animation: drift 18s ease-in-out infinite; }
+.blob-2 { animation-duration: 22s; animation-delay: -6s; }
+.blob-3 { animation-duration: 26s; animation-delay: -12s; }
+
+/* Buttons that lift toward you and press in */
+.magnetic { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), translate 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, box-shadow 0.35s; }
+.magnetic:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.35); }
+.magnetic:active { transform: translateY(0) scale(0.97); }
+
+/* Loading placeholders shimmer */
+@keyframes shimmer { from { background-position: -400px 0; } to { background-position: 400px 0; } }
+.skeleton {
+  background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 400px 100%; background-repeat: no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.dark .skeleton { background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.06) 50%, transparent 100%); }
+
+/* The header's animation switch: stop everything that loops or moves on its own */
+.reduce-motion .marquee, .reduce-motion .blob, .reduce-motion .skeleton { animation: none !important; }
+.reduce-motion .magnetic:hover { transform: none; }
+.reduce-motion { scroll-behavior: auto; }
+
+/* Higher-contrast text for visitors who ask their system for it */
+@media (prefers-contrast: more) {
+  .muted { color: #3A3A3F; }
+  .dark .muted { color: #D1D1D6; }
+  .rule { border-color: #8E8E93; }
 }
 
-/* FINAL FIX: Removed overflow-x: hidden to allow sticky header */
-body,
-#root {
-  min-height: 100%;
-  width: 100%;
+/* System "reduce motion" applies unless the visitor turned animations back on with the switch */
+@media (prefers-reduced-motion: reduce) {
+  .hero-line, .hero-rest { animation: none; }
+  :root:not(.motion-on) .marquee, :root:not(.motion-on) .blob, :root:not(.motion-on) .skeleton { animation: none; }
+  :root:not(.motion-on) .magnetic:hover { transform: none; }
+  html { scroll-behavior: auto; }
 }
 
 /* ==========================================================================
-   3. CUSTOM STYLED COMPONENTS
+   3. CKEDITOR (admin editor) — unchanged
    ========================================================================== */
-
-/**
- * Custom Scrollbar
- */
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-*::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--scrollbar-thumb-start), var(--scrollbar-thumb-end));
-  border-radius: 9999px;
-}
-*::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--scrollbar-thumb-hover-start), var(--scrollbar-thumb-hover-end));
-}
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb-start) transparent;
-}
-
-/**
- * Animated Background Blobs
- */
-@keyframes floatBlobs {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(12px, -10px); }
-}
-
-.bg-animated {
-  position: relative;
-  /* overflow: hidden; is now handled inside App.jsx */
-}
-
-.bg-animated::before,
-.bg-animated::after {
-  content: '';
-  position: absolute;
-  width: 300px;
-  height: 300px;
-  border-radius: 9999px;
-  filter: blur(60px);
-  z-index: -1;
-  animation: floatBlobs 12s ease-in-out infinite;
-}
-
-.bg-animated::before {
-  top: -80px;
-  left: -60px;
-  background: rgba(59, 130, 246, 0.15);
-}
-
-.bg-animated::after {
-  bottom: -80px;
-  right: -60px;
-  background: rgba(34, 211, 238, 0.15);
-  animation-delay: 3s;
-}
-
-.dark .bg-animated::before {
-  background: rgba(59, 130, 246, 0.12);
-}
-
-.dark .bg-animated::after {
-  background: rgba(34, 211, 238, 0.12);
-}
-
 /**
  * CKEditor Rich Text Editor Styles
  */
@@ -155,77 +144,49 @@ a.ck.ck-button.ck-on {
 }
 
 /* ==========================================================================
-   4. SPACING OVERRIDES (DEVELOPER NOTE)
-   ========================================================================== */
-
-main {
-  padding-top: 1rem;
-  padding-bottom: 0;
-}
-
-main section {
-  margin-bottom: 0;
-}
-main section + section {
-  margin-top: 1.25rem;
-}
-
-main .py-8 { padding-top: 1rem; padding-bottom: 1rem; }
-main .py-10 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
-main .md\:py-12 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
-main .md\:py-14 { padding-top: 1.75rem; padding-bottom: 1.75rem; }
-
-main .space-y-12 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem; }
-main .space-y-10 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; }
-
-main .mt-10 {
-  margin-top: 1.25rem;
-}
-
-/* ==========================================================================
    CUSTOM STYLES FOR CKEDITOR RICH TEXT CONTENT (.prose)
    ADD THIS TO THE BOTTOM OF YOUR index.css FILE
    ========================================================================== */
 
 /* --- Tables --- */
 /* We use standard CSS for borders to ensure they override prose defaults */
-.project-content .prose table {
+.project-content table {
   @apply w-full my-8 text-sm shadow-md rounded-lg;
   border-collapse: collapse;
   overflow: hidden; /* Ensures the border radius is applied to the table */
 }
-.project-content .prose thead {
+.project-content thead {
   @apply bg-slate-100;
 }
-.project-content .prose th,
-.project-content .prose td {
+.project-content th,
+.project-content td {
   @apply p-4 text-left;
   border: 1px solid #e2e8f0; /* slate-200 */
 }
-.project-content .prose th {
+.project-content th {
   @apply font-semibold text-slate-800;
 }
 /* Dark mode styles for tables */
-.dark .project-content .prose thead {
+.dark .project-content thead {
   @apply bg-slate-800;
 }
-.dark .project-content .prose th,
-.dark .project-content .prose td {
+.dark .project-content th,
+.dark .project-content td {
   border-color: #334155; /* slate-700 */
 }
-.dark .project-content .prose th {
+.dark .project-content th {
   @apply text-slate-200;
 }
 
 
 /* --- Responsive Media Embeds (YouTube, Vimeo, etc.) --- */
 /* This creates a responsive container with a 16:9 aspect ratio */
-.project-content .prose figure.media {
+.project-content figure.media {
   @apply relative w-full overflow-hidden rounded-xl shadow-lg my-8;
   padding-top: 56.25%; /* This percentage creates the 16:9 aspect ratio */
 }
 /* The iframe is positioned to fill the container perfectly */
-.project-content .prose figure.media iframe {
+.project-content figure.media iframe {
   @apply absolute top-0 left-0 w-full h-full border-0;
 }
 
@@ -235,15 +196,15 @@ main .mt-10 {
    ============================= */
 
 /* Target all images, picture, figure combos inside project-content .prose */
-.project-content .prose img,
-.project-content .prose picture,
-.project-content .prose figure,
-.project-content .prose p > img,
-.project-content .prose a > img,
-.project-content .prose figure.image img,
-.project-content .prose .ck-align-center img,
-.project-content .prose img[align],
-.project-content .prose img[style*="float"] {
+.project-content img,
+.project-content picture,
+.project-content figure,
+.project-content p > img,
+.project-content a > img,
+.project-content figure.image img,
+.project-content .ck-align-center img,
+.project-content img[align],
+.project-content img[style*="float"] {
   display: block !important;
   float: none !important;            /* remove float if present inline or from classes */
   margin-left: auto !important;
@@ -257,8 +218,8 @@ main .mt-10 {
 }
 
 /* Ensure figures themselves center their content */
-.project-content .prose figure,
-.project-content .prose figure.image {
+.project-content figure,
+.project-content figure.image {
   display: block !important;
   width: 100% !important;
   text-align: center !important;
@@ -269,24 +230,48 @@ main .mt-10 {
 }
 
 /* Anchor-wrapped images */
-.project-content .prose a > img {
+.project-content a > img {
   display: block !important;
   margin: 0 auto !important;
   float: none !important;
 }
 
 /* If CKEditor used classes like ck-align-left/right/center, normalize them */
-.project-content .prose .ck-align-left,
-.project-content .prose .ck-align-right,
-.project-content .prose .ck-align-center {
+.project-content .ck-align-left,
+.project-content .ck-align-right,
+.project-content .ck-align-center {
   text-align: center !important;
 }
 
 /* figcaption style */
-.project-content .prose figure.image figcaption {
+.project-content figure.image figcaption {
   text-align: center !important;
   margin-top: 0.5rem !important;
   font-style: italic !important;
   color: inherit !important;
 }
 
+
+/* ==========================================================================
+   PROJECT ARTICLE BODY — typography for CKEditor HTML (no typography plugin)
+   ========================================================================== */
+.article-body { font-size: 17px; line-height: 1.7; color: rgba(29, 29, 31, 0.9); }
+.dark .article-body { color: rgba(245, 245, 247, 0.88); }
+.article-body > * + * { margin-top: 1.1em; }
+.article-body h1, .article-body h2, .article-body h3, .article-body h4 {
+  font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: #1D1D1F; margin-top: 2em;
+}
+.dark .article-body h1, .dark .article-body h2, .dark .article-body h3, .dark .article-body h4 { color: #F5F5F7; }
+.article-body h1 { font-size: 2rem; }
+.article-body h2 { font-size: 1.6rem; }
+.article-body h3 { font-size: 1.3rem; }
+.article-body ul { list-style: disc; padding-left: 1.4em; }
+.article-body ol { list-style: decimal; padding-left: 1.4em; }
+.article-body li + li { margin-top: 0.35em; }
+.article-body blockquote { border-left: 3px solid #4646D8; padding-left: 1em; color: #6E6E73; }
+.article-body code { font-size: 0.9em; background: #F2F2F5; padding: 0.1em 0.35em; border-radius: 6px; }
+.dark .article-body code { background: #1C1C1E; }
+.article-body pre { background: #1D1D1F; color: #F5F5F7; padding: 1em 1.2em; border-radius: 14px; overflow-x: auto; }
+.article-body pre code { background: none; padding: 0; }
+.article-body img { border-radius: 16px; }
+.article-body strong { font-weight: 600; }

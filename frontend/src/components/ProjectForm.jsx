@@ -73,6 +73,7 @@ const ProjectForm = ({ onProjectAdded }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [thumbnailUrl, setThumbnailUrl] = useState(''); // State now holds the final URL
+  const [track, setTrack] = useState('App');
   
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,7 +109,7 @@ const ProjectForm = ({ onProjectAdded }) => {
     setSuccess('');
     try {
       // The payload is now small and efficient, containing only the Cloudinary URL
-      const payload = { title, description, thumbnailUrl };
+      const payload = { title, description, thumbnailUrl, track };
       const { data } = await axios.post(`${API_BASE_URL}/api/projects`, payload);
       
       setSuccess('Project added successfully!');
@@ -147,6 +148,22 @@ const ProjectForm = ({ onProjectAdded }) => {
           />
         </div>
         
+        <div>
+          <label htmlFor="track" className="block text-lg font-medium text-gray-700 mb-2 dark:text-white">Track</label>
+          <select
+            id="track"
+            value={track}
+            onChange={(e) => setTrack(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-lg dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+          >
+            <option value="App">App (iOS, mobile and games)</option>
+            <option value="Research">Research</option>
+            <option value="Web">Web (website development)</option>
+            <option value="Software">Software (desktop and command-line programs)</option>
+          </select>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sets the colour tag and which filter the project appears under.</p>
+        </div>
+
         <div>
           <label htmlFor="thumbnail" className="block text-lg font-medium text-gray-700 mb-2 dark:text-white">Project Thumbnail</label>
           <input 

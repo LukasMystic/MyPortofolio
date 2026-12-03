@@ -1,18 +1,38 @@
-const LoadingSpinner = () => {
-  return (
-    <div className="flex flex-col items-center justify-center gap-5 py-10">
-      <div className="relative">
-        <div className="h-16 w-16 rounded-full border-4 border-slate-200 border-t-transparent animate-spin dark:border-slate-700" />
-        <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-blue-500/20 via-cyan-400/20 to-emerald-400/20 blur" />
-      </div>
-      <div className="w-64 max-w-[80vw]">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div className="h-full w-1/2 animate-[progress_1.4s_ease_infinite] rounded-full bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500" />
-        </div>
-      </div>
-      <style>{`@keyframes progress { 0% { transform: translateX(-100%); } 50% { transform: translateX(-10%); } 100% { transform: translateX(110%); } }`}</style>
+import React from 'react';
+
+// Shimmering placeholder blocks while content loads. Announced to screen readers once.
+const Block = ({ className = '' }) => (
+  <div className={`skeleton rounded-2xl bg-surface dark:bg-surface-dark ${className}`} />
+);
+
+export const SiteSkeleton = () => (
+  <div role="status" aria-live="polite" className="mx-auto min-h-screen max-w-page px-5 pt-24 sm:px-8">
+    <span className="sr-only">Loading the portfolio…</span>
+    <div className="flex items-center gap-3">
+      <Block className="h-14 w-14 !rounded-full" />
+      <div className="space-y-2"><Block className="h-3.5 w-40" /><Block className="h-3 w-28" /></div>
     </div>
-  );
-};
+    <Block className="mt-8 h-16 w-[80%]" />
+    <Block className="mt-4 h-16 w-[60%]" />
+    <div className="mt-16 grid grid-cols-2 gap-4 md:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => <Block key={i} className="aspect-[16/10]" />)}
+    </div>
+  </div>
+);
+
+const LoadingSpinner = ({ label = 'Loading…' }) => (
+  <div role="status" aria-live="polite" className="w-full">
+    <span className="sr-only">{label}</span>
+    <div className="mx-auto grid max-w-page gap-6 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="space-y-3">
+          <Block className="aspect-[4/3]" />
+          <Block className="h-4 w-2/3" />
+          <Block className="h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 export default LoadingSpinner;

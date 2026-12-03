@@ -9,7 +9,6 @@ import projectRoutes from './routes/projectRoutes.js';
 import cvRoutes from './routes/cvRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
-import translateRoutes from './routes/translateRoutes.js';
 
 dotenv.config();
 
@@ -60,7 +59,6 @@ app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/cv', cvRoutes);
 app.use('/api/contact', contactRoutes);
-app.use('/api/translate', translateRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));

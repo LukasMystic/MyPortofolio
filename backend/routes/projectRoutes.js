@@ -13,6 +13,7 @@ import {
   getSignUpload,
   uploadEditorImage, // <-- Import the new function
 } from '../controllers/projectController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -33,20 +34,20 @@ const upload = multer({
 });
 
 // --- [NEW] Route to handle editor image uploads ---
-router.route('/editor-upload').post(upload.single('image'), uploadEditorImage);
+router.route('/editor-upload').post(protect, upload.single('image'), uploadEditorImage);
 
 // --- [EXISTING] Route to get the signature ---
-router.route('/sign-upload').get(getSignUpload);
+router.route('/sign-upload').get(protect, getSignUpload);
 
-router.route('/').get(getProjects).post(createProject);
+router.route('/').get(getProjects).post(protect, createProject);
 router.route('/featured').get(getFeaturedProjects);
 
 router
   .route('/:id')
   .get(getProjectById)
-  .put(updateProject)
-  .delete(deleteProject);
+  .put(protect, updateProject)
+  .delete(protect, deleteProject);
 
-router.route('/:id/toggle-featured').put(toggleFeaturedStatus);
+router.route('/:id/toggle-featured').put(protect, toggleFeaturedStatus);
 
 export default router;

@@ -393,6 +393,7 @@ const EditProjectPage = () => {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [track, setTrack] = useState('App');
   const [thumbnailImage, setThumbnailImage] = useState(null);
   const [currentThumbnail, setCurrentThumbnail] = useState('');
   const [thumbnailPreview, setThumbnailPreview] = useState('');
@@ -414,6 +415,7 @@ const EditProjectPage = () => {
         setTitle(data.title || '');
         setDescription(data.description || '');
         setCurrentThumbnail(data.thumbnailUrl || '');
+        setTrack(['App', 'Research', 'Web', 'Software'].includes(data.track) ? data.track : 'Web');
       } catch (err) {
         const errorMessage = err.response?.status === 404 
           ? 'Project not found.' 
@@ -488,6 +490,7 @@ const EditProjectPage = () => {
       const payload = {
         title: title.trim(),
         description,
+        track,
         ...(thumbnailImage && { thumbnailImage }),
       };
       
@@ -566,6 +569,22 @@ const EditProjectPage = () => {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {title.length}/200 characters
           </p>
+        </div>
+
+        <div>
+          <label htmlFor="track" className="block text-lg font-medium text-slate-700 mb-2 dark:text-slate-300">Track</label>
+          <select
+            id="track"
+            value={track}
+            onChange={(e) => setTrack(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2 text-lg dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+          >
+            <option value="App">App (iOS, mobile and games)</option>
+            <option value="Research">Research</option>
+            <option value="Web">Web (website development)</option>
+            <option value="Software">Software (desktop and command-line programs)</option>
+          </select>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sets the colour tag and which filter the project appears under.</p>
         </div>
 
         <div>

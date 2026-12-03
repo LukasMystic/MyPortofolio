@@ -75,7 +75,7 @@ export const getSignUpload = (req, res) => {
  */
 export const createProject = async (req, res) => {
   // Now expects `thumbnailUrl` from the frontend, not a file
-  const { title, description, thumbnailUrl } = req.body;
+  const { title, description, thumbnailUrl, track } = req.body;
 
   if (!title || !description || !thumbnailUrl) {
     return res.status(400).json({ message: 'Title, description, and thumbnailUrl are required.' });
@@ -91,6 +91,7 @@ export const createProject = async (req, res) => {
       description,
       shortDescription,
       thumbnailUrl, // Use the URL directly from the request body
+      ...(track && { track }),
     });
 
     const createdProject = await project.save();
@@ -107,7 +108,7 @@ export const createProject = async (req, res) => {
  * @access  Private (requires auth)
  */
 export const updateProject = async (req, res) => {
-  const { title, description, thumbnailUrl } = req.body;
+  const { title, description, thumbnailUrl, track } = req.body;
 
   try {
     const project = await Project.findById(req.params.id);
@@ -120,6 +121,7 @@ export const updateProject = async (req, res) => {
     project.title = title || project.title;
     project.description = description || project.description;
     project.thumbnailUrl = thumbnailUrl || project.thumbnailUrl;
+    if (track) project.track = track;
     
     // Regenerate the short description if the main description changed
     if (description) {

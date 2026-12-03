@@ -1,89 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import SEO from '../components/SEO';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ProjectCard, { TrackTag } from '../components/ProjectCard';
+import ProjectGallery from '../components/ProjectGallery';
+import { useMotionPreference } from '../context/MotionPreference';
+import { motion } from 'framer-motion';
+import { Parallax, Reveal, SplitWords, Stagger, StaggerItem } from '../components/motion';
+import { EASE } from '../components/motionTokens';
+import { trackOf } from '../utils/track';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
-
-// --- Animation & UI Components ---
-
-const Reveal = ({ children, delay = 0, animation = 'slideUp' }) => {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setTimeout(() => setVisible(true), delay);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [delay]);
-  
-  const animationClasses = {
-    slideUp: 'transition-all duration-700 ease-out transform',
-    visible: 'opacity-100 translate-y-0',
-    hidden: 'opacity-0 translate-y-8'
-  };
-
-  return (
-    <div ref={ref} className={`${animationClasses.slideUp} ${visible ? animationClasses.visible : animationClasses.hidden}`}>
-      {children}
-    </div>
-  );
-};
-
-const AnimatedBackground = () => (
-  <div className="fixed inset-0 -z-10 overflow-hidden">
-    <div className="absolute inset-0 bg-slate-50 dark:bg-slate-950" />
-    <div className="absolute top-0 -left-1/4 w-1/2 h-1/2 bg-purple-200/30 rounded-full filter blur-3xl opacity-50 animate-blob dark:bg-purple-900/20" />
-    <div className="absolute bottom-0 -right-1/4 w-1/2 h-1/2 bg-cyan-200/30 rounded-full filter blur-3xl opacity-50 animate-blob animation-delay-4000 dark:bg-cyan-900/20" />
-  </div>
-);
-
-// --- Page-Specific Components ---
-
-const HeroImage = ({ src, alt, title }) => {
-    const [scrollY, setScrollY] = useState(0);
-
-    useEffect(() => {
-        const handleScroll = () => setScrollY(window.scrollY);
-        window.addEventListener('scroll', handleScroll, { passive: true });
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
-
-    return (
-        <div className="relative h-96 overflow-hidden rounded-t-3xl">
-            <img 
-              src={src} 
-              alt={alt} 
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-75 ease-out"
-              style={{ transform: `translateY(${scrollY * 0.2}px) scale(${1 + scrollY * 0.0001})` }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-            <div className="absolute bottom-0 left-0 p-8">
-                <h1 className="text-4xl md:text-5xl font-black text-white leading-tight drop-shadow-lg">
-                    {title}
-                </h1>
-            </div>
-        </div>
-    );
-};
-
-const ProjectMeta = ({ date }) => (
-    <Reveal delay={100}>
-        <div className="mb-8 flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            <span>Posted on {new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
-        </div>
-    </Reveal>
-);
 
 const ProjectContent = ({ description }) => {
     const contentRef = useRef(null);
@@ -253,8 +181,8 @@ const ProjectContent = ({ description }) => {
 const processLinks = () => {
   if (!contentRef.current) return;
   const isDark = document.documentElement.classList.contains('dark');
-  const linkColor = isDark ? '#22d3ee' : '#2563eb';   // cyan-400 when dark, blue-600 otherwise
-  const hoverColor = isDark ? '#06b6d4' : '#1d4ed8';  // cyan-500 / blue-700
+  const linkColor = isDark ? '#8A8CFF' : '#4646D8';   // research indigo
+  const hoverColor = isDark ? '#A9AAFF' : '#2F2FB0';
 
   const links = contentRef.current.querySelectorAll('a');
   links.forEach(a => {
@@ -295,22 +223,16 @@ const processLinks = () => {
     };
 
     return (
-        <Reveal delay={200}>
+        <>
           <div
   ref={contentRef}
   className={
-    "project-content prose prose-lg max-w-none text-slate-700 dark:prose-invert dark:text-slate-300 leading-relaxed " +
-    "prose-headings:text-slate-800 dark:prose-headings:text-slate-100 " +
-    "prose-strong:text-slate-800 dark:prose-strong:text-slate-100 " +
-    "prose-code:text-slate-800 dark:prose-code:text-slate-100 prose-code:bg-slate-100 dark:prose-code:bg-slate-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded " +
-    "prose-pre:bg-slate-800 dark:prose-pre:bg-slate-900 prose-pre:text-slate-100 " +
-    "prose-blockquote:border-l-blue-500 prose-blockquote:bg-blue-50 dark:prose-blockquote:bg-slate-800 prose-blockquote:px-4 prose-blockquote:py-2 " +
-    "prose-img:rounded-lg prose-img:shadow-lg"
+    "project-content article-body"
   }
   dangerouslySetInnerHTML={{ __html: description }}
 />
 
-        </Reveal>
+        </>
     );
 };
 // Helper function to clean HTML and remove unwanted characters
@@ -329,39 +251,66 @@ const cleanHtmlContent = (htmlString) => {
         .trim();
 };
 
-const RelatedProjectCard = ({ project }) => {
-    const cleanDescription = cleanHtmlContent(project.shortDescription);
-    
-    return (
-        <Link to={`/project/${project._id}`} className="group block overflow-hidden rounded-2xl border border-slate-200/80 bg-white/60 shadow-lg transition-all duration-300 hover:shadow-2xl hover:scale-[1.03] dark:border-slate-800 dark:bg-slate-900/60">
-            <div className="h-48 overflow-hidden">
-                <img src={project.thumbnailUrl} alt={project.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
-            </div>
-            <div className="p-5">
-                <h3 className="font-bold text-slate-800 group-hover:text-blue-600 dark:text-slate-200 dark:group-hover:text-cyan-400 text-lg">{project.title}</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2 mt-1">{cleanDescription}</p>
-            </div>
-        </Link>
-    );
+// Role, team, stack and links: the facts a reader scans before the write-up.
+const ProjectFacts = ({ project }) => {
+  const rows = [
+    project.role && ['Role', project.role],
+    project.team && ['Team', project.team],
+  ].filter(Boolean);
+  if (!rows.length && !project.stack?.length && !project.links?.length) return null;
+  return (
+    <Stagger as="dl" className="space-y-4 border-t rule pt-5 text-[15px] lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+      {rows.map(([k, v]) => (
+        <StaggerItem key={k}>
+          <dt className="text-[13px] muted">{k}</dt>
+          <dd className="mt-0.5 font-medium">{v}</dd>
+        </StaggerItem>
+      ))}
+      {project.stack?.length > 0 && (
+        <StaggerItem>
+          <dt className="text-[13px] muted">Built with</dt>
+          <dd className="mt-1.5 flex flex-wrap gap-1.5">
+            {project.stack.map((t) => (
+              <span key={t} className="rounded-full bg-surface px-2.5 py-1 text-[13px] dark:bg-surface-dark">{t}</span>
+            ))}
+          </dd>
+        </StaggerItem>
+      )}
+      {project.links?.length > 0 && (
+        <StaggerItem>
+          <dt className="sr-only">Links</dt>
+          <dd className="flex flex-wrap gap-2">
+            {project.links.map((l) => (
+              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="btn-quiet magnetic !px-4 !py-2 text-[14px]">{l.label}</a>
+            ))}
+          </dd>
+        </StaggerItem>
+      )}
+    </Stagger>
+  );
 };
 
-const CallToAction = () => (
-    <Reveal delay={400}>
-        <section className="mt-16 text-center rounded-3xl bg-gradient-to-br from-blue-600 to-cyan-500 p-12 shadow-2xl">
-            <h2 className="text-3xl font-black text-white">Interested in Working Together?</h2>
-            <p className="text-lg text-white/80 mt-2 mb-6 max-w-xl mx-auto">Let's create something amazing. I'm always excited to take on new challenges.</p>
-            <Link to="/contact" className="inline-block rounded-xl bg-white px-8 py-3 font-bold text-blue-600 shadow-lg transition-transform hover:scale-105">
-                Get In Touch
-            </Link>
-        </section>
-    </Reveal>
-);
-
-// --- Main Page Component ---
+// A short gameplay or demo clip. Plays muted on loop, unless the visitor prefers reduced motion.
+const ProjectVideo = ({ video, title }) => {
+  const { reduced: reduce } = useMotionPreference(); // the header switch, which starts from the system setting
+  return (
+    <video
+      className="aspect-video w-full bg-black object-cover"
+      src={video.url}
+      poster={video.poster}
+      autoPlay={!reduce}
+      muted
+      loop
+      playsInline
+      controls
+      preload="metadata"
+      aria-label={`${title} gameplay clip`}
+    />
+  );
+};
 
 const ProjectDetailPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [project, setProject] = useState(null);
   const [relatedProjects, setRelatedProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -375,17 +324,14 @@ const ProjectDetailPage = () => {
       try {
         const { data: currentProject } = await axios.get(`${API_BASE_URL}/api/projects/${id}`);
         setProject(currentProject);
-
         const { data: allProjects } = await axios.get(`${API_BASE_URL}/api/projects`);
-        setRelatedProjects(
-          allProjects
-            .filter(p => p._id !== currentProject._id)
-            .slice(0, 3)
-        );
-
+        const others = allProjects.filter((p) => p._id !== currentProject._id);
+        // Prefer more work from the same track.
+        const same = others.filter((p) => trackOf(p) === trackOf(currentProject));
+        setRelatedProjects([...same, ...others.filter((p) => !same.includes(p))].slice(0, 3));
       } catch (err) {
         setError(true);
-        console.error("Failed to fetch project:", err);
+        console.error('Failed to fetch project:', err);
       } finally {
         setLoading(false);
       }
@@ -393,62 +339,95 @@ const ProjectDetailPage = () => {
     fetchProject();
   }, [id]);
 
-  if (loading) return <div className="flex h-screen items-center justify-center"><LoadingSpinner /></div>;
-  
+  if (loading) return <div className="flex min-h-[70vh] items-center justify-center"><LoadingSpinner /></div>;
+
   if (error || !project) {
     return (
-        <div className="flex h-screen items-center justify-center text-center p-4">
-            <div>
-                <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-200">Project Not Found</h1>
-                <p className="text-slate-600 dark:text-slate-400 mt-2">The project you're looking for doesn't exist or has been moved.</p>
-                <Link to="/projects" className="mt-6 inline-block rounded-lg bg-blue-600 px-6 py-2 font-semibold text-white">View All Projects</Link>
-            </div>
-        </div>
+      <div className="mx-auto max-w-page px-5 py-24 sm:px-8">
+        <h1 className="text-4xl font-semibold tracking-display">This project isn't here</h1>
+        <p className="mt-3 text-[17px] muted">It may have been renamed or removed. The full list has everything that's live.</p>
+        <Link to="/projects" className="btn-primary mt-8">See all projects</Link>
+      </div>
     );
   }
-  
+
   const plainShortDescription = cleanHtmlContent(project.shortDescription || '');
+  const date = project.createdAt
+    ? new Date(project.createdAt).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : null;
 
   return (
     <>
       <SEO
-        title={`${project.title} | Portfolio`}
+        title={`${project.title} | Stanley Pratama Teguh`}
         description={plainShortDescription}
         type="article"
-        url={`YOUR_DOMAIN/project/${project._id}`}
+        url={`https://stanleypt.vercel.app/project/${project._id}`}
         imageUrl={project.thumbnailUrl}
       />
-      <AnimatedBackground />
-      
-      <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <button onClick={() => navigate(-1)} className="mb-8 inline-flex items-center gap-2 font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-cyan-400">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-            Back to Projects
-        </button>
 
-        <Reveal>
-            <article className="overflow-hidden rounded-3xl bg-white/70 backdrop-blur-xl shadow-2xl dark:bg-slate-900/70 dark:border dark:border-slate-800">
-                <HeroImage src={project.thumbnailUrl} alt={project.title} title={project.title} />
-                <div className="p-8 md:p-12">
-                    <ProjectMeta date={project.createdAt} />
-                    <ProjectContent description={project.description} />
-                </div>
-            </article>
-        </Reveal>
+      <article className="mx-auto max-w-page px-5 pb-20 pt-10 sm:px-8 md:pt-14">
+        <Link to="/projects" className="group inline-flex items-center gap-1.5 text-[14px] text-research dark:text-research-dark hover:underline underline-offset-4">
+          <svg className="h-4 w-4 transition-transform group-hover:-translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
+          All projects
+        </Link>
 
-        {relatedProjects.length > 0 && (
-            <Reveal delay={200}>
-                <section className="mt-16">
-                    <h2 className="text-3xl font-black text-center text-slate-800 dark:text-slate-200 mb-8">More Projects</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {relatedProjects.map(p => <RelatedProjectCard key={p._id} project={p} />)}
-                    </div>
-                </section>
-            </Reveal>
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-end">
+          <header className="max-w-[48rem]">
+            <div className="flex items-center gap-4 text-[14px] muted">
+              <TrackTag project={project} />
+              {date && <span className="mt-1.5">{date}</span>}
+            </div>
+            <h1 className="mt-3 text-4xl font-semibold leading-[1.08] tracking-display md:text-6xl"><SplitWords text={project.title} delay={0.05} /></h1>
+            {plainShortDescription && (
+              <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE, delay: 0.35 }} className="mt-5 text-[21px] leading-relaxed muted">
+                {plainShortDescription}
+              </motion.p>
+            )}
+          </header>
+          <ProjectFacts project={project} />
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94, y: 40 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 1, ease: EASE, delay: 0.3 }}
+          className="mt-12 overflow-hidden rounded-[24px] bg-surface shadow-[0_40px_80px_-40px_rgba(0,0,0,0.45)] dark:bg-surface-dark"
+        >
+          {project.video?.url ? (
+            <ProjectVideo video={project.video} title={project.title} />
+          ) : (
+            <Parallax distance={22}>
+              <img src={project.thumbnailUrl} alt="" className="h-auto w-full scale-[1.06]" />
+            </Parallax>
+          )}
+        </motion.div>
+
+        {project.gallery?.length > 0 && (
+          <section aria-label="Gallery" className="mt-6">
+            <ProjectGallery items={project.gallery} />
+          </section>
         )}
-        
-        <CallToAction />
-      </main>
+
+        <Reveal className="mx-auto mt-16 max-w-[44rem]">
+          <ProjectContent description={project.description} />
+        </Reveal>
+      </article>
+
+      {relatedProjects.length > 0 && (
+        <section aria-labelledby="more-title" className="border-t rule">
+          <div className="mx-auto max-w-page px-5 py-16 sm:px-8">
+            <h2 id="more-title" className="section-title mb-10"><SplitWords text="More work" inView /></h2>
+            <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedProjects.map((p) => <ProjectCard key={p._id} project={p} />)}
+            </div>
+            <div className="mt-16 flex flex-wrap items-center gap-4 border-t rule pt-10">
+              <p className="text-[19px] font-medium">Questions about this project?</p>
+              <Link to="/contact" className="btn-primary magnetic">Send a message</Link>
+            </div>
+          </div>
+        </section>
+      )}
     </>
   );
 };
