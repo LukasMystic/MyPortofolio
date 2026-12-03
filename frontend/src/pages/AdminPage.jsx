@@ -1,236 +1,200 @@
-import React, { useState, useEffect } from 'react';
+// The admin home: projects, messages from the contact form, and a way into the CV editor.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
-import ProjectForm from '../components/ProjectForm';
+
 import LoadingSpinner from '../components/LoadingSpinner';
+import { TrackTag } from '../components/ProjectCard';
+import { TRACKS, trackOf } from '../utils/track';
+import { PageHeader, Panel, EmptyState, Toast, smallQuiet, smallDanger } from '../components/admin/ui';
 
-// Get the base API URL from Vite's environment variables.
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+// The home page shows this many of the newest featured projects (getFeaturedProjects in the backend).
+const HOME_FEATURED = 5;
 
-// Section header
-const AdminSectionHeader = ({ title, description }) => (
-  <div className="mb-6">
-    <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-slate-100">{title}</h2>
-    {description && <p className="mt-1 text-slate-600 dark:text-slate-400">{description}</p>}
-  </div>
-);
+const monthYear = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '');
+const dateTime = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-const Badge = ({ children, color = 'blue' }) => (
-  <span
-    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-      color === 'blue'
-        ? 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-800'
-        : 'bg-slate-100 text-slate-700 ring-slate-300 dark:bg-slate-800/50 dark:text-slate-300 dark:ring-slate-700'
-    }`}
-  >
-    {children}
-  </span>
-);
-
-const GradientButton = ({ children, className = '', ...props }) => (
-  <button
-    {...props}
-    className={`inline-flex items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 text-white px-4 py-2 font-semibold shadow hover:shadow-lg transition-colors ${className}`}
-  >
-    {children}
-  </button>
+const Stat = ({ label, value, href }) => (
+  <a href={href} className="block rounded-[20px] bg-white p-5 ring-1 ring-hairline transition-colors hover:bg-surface dark:bg-surface-dark dark:ring-hairline-dark dark:hover:bg-black">
+    <p className="text-[13px] font-medium muted">{label}</p>
+    <p className="mt-1 text-3xl font-semibold tracking-display tabular-nums">{value}</p>
+  </a>
 );
 
 const AdminPage = () => {
   const [projects, setProjects] = useState([]);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [toast, setToast] = useState({ message: '', type: 'success' });
+  const clearToast = useCallback(() => setToast({ message: '', type: 'success' }), []);
+  const fail = (message) => setToast({ message, type: 'error' });
 
   useEffect(() => {
-    const fetchAdminData = async () => {
+    (async () => {
       try {
-        setLoading(true);
-        const [projectsRes, messagesRes] = await Promise.all([
+        const [p, m] = await Promise.all([
           axios.get(`${API_BASE_URL}/api/projects`),
           axios.get(`${API_BASE_URL}/api/contact`),
         ]);
-        setProjects(projectsRes.data);
-        setMessages(messagesRes.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+        setProjects(p.data);
+        setMessages([...m.data].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
       } catch (err) {
-        setError('Failed to load admin data. Please try again.');
-        console.error('Admin Fetch error:', err.response || err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAdminData();
+        console.error('Admin load failed:', err.response || err);
+        setLoadError('The admin data could not be loaded. Check that the server is running, then reload.');
+      } finally { setLoading(false); }
+    })();
   }, []);
 
-  const handleProjectAdded = (newProject) => {
-    setProjects([newProject, ...projects]);
-  };
+  // Projects that are featured and new enough to show on the home page right now.
+  const onHome = useMemo(() => new Set(
+    projects.filter((p) => p.isFeatured)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, HOME_FEATURED)
+      .map((p) => p._id),
+  ), [projects]);
 
-  const handleDeleteProject = async (id) => {
-    if (window.confirm('Are you sure you want to delete this project?')) {
-      try {
-        await axios.delete(`${API_BASE_URL}/api/projects/${id}`);
-        setProjects(projects.filter((p) => p._id !== id));
-      } catch (err) {
-        setError('Failed to delete project.');
-      }
-    }
-  };
+  const counts = useMemo(() => Object.fromEntries(TRACKS.map((t) => [t, projects.filter((p) => trackOf(p) === t).length])), [projects]);
+  const shown = filter === 'All' ? projects : projects.filter((p) => trackOf(p) === filter);
 
-  const handleToggleFeatured = async (id, currentStatus) => {
+  const toggleFeatured = async (p) => {
     try {
-      await axios.put(`${API_BASE_URL}/api/projects/${id}/toggle-featured`);
-      setProjects(projects.map((p) => (p._id === id ? { ...p, isFeatured: !currentStatus } : p)));
-    } catch (err) {
-      setError('Failed to update featured status.');
-    }
+      await axios.put(`${API_BASE_URL}/api/projects/${p._id}/toggle-featured`);
+      setProjects((list) => list.map((x) => (x._id === p._id ? { ...x, isFeatured: !x.isFeatured } : x)));
+      setToast({ message: p.isFeatured ? `${p.title} is no longer featured` : `${p.title} is featured`, type: 'success' });
+    } catch { fail('Could not change the featured setting.'); }
   };
 
-  const handleDeleteMessage = async (id) => {
-    if (window.confirm('Are you sure you want to delete this message?')) {
-      try {
-        await axios.delete(`${API_BASE_URL}/api/contact/${id}`);
-        setMessages(messages.filter((m) => m._id !== id));
-      } catch (err) {
-        setError('Failed to delete message.');
-      }
-    }
+  const deleteProject = async (p) => {
+    if (!window.confirm(`Delete "${p.title}"? This removes it from the site and can't be undone.`)) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/projects/${p._id}`);
+      setProjects((list) => list.filter((x) => x._id !== p._id));
+      setToast({ message: 'Project deleted', type: 'success' });
+    } catch { fail('Could not delete the project.'); }
   };
 
-  if (loading)
-    return (
-      <div className="flex justify-center p-8">
-        <LoadingSpinner />
-      </div>
-    );
+  const deleteMessage = async (m) => {
+    if (!window.confirm(`Delete the message from ${m.name}? This can't be undone.`)) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/contact/${m._id}`);
+      setMessages((list) => list.filter((x) => x._id !== m._id));
+      setToast({ message: 'Message deleted', type: 'success' });
+    } catch { fail('Could not delete the message.'); }
+  };
+
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><LoadingSpinner /></div>;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-12">
-      <div className="text-center">
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight">
-          <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500">
-            Admin Dashboard
-          </span>
-        </h1>
+    <div className="pb-24">
+      <PageHeader
+        eyebrow="Admin"
+        title="Your site"
+        description="Add and edit projects, choose what the home page features, and read messages from the contact form."
+        actions={(
+          <>
+            <Link to="/admin/project/new" className="btn-primary">New project</Link>
+            <Link to="/admin/cv" className="btn-quiet">Edit CV</Link>
+            <Link to="/" className="btn-quiet">View site</Link>
+          </>
+        )}
+      />
+
+      {loadError && <p role="alert" className="mb-8 rounded-2xl bg-red-50 px-5 py-4 text-[15px] text-red-800 dark:bg-red-950/40 dark:text-red-300">{loadError}</p>}
+
+      <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Projects" value={projects.length} href="#projects" />
+        <Stat label="Featured" value={projects.filter((p) => p.isFeatured).length} href="#projects" />
+        <Stat label="Messages" value={messages.length} href="#inbox" />
+        <Stat label="On home page" value={onHome.size} href="#projects" />
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-800 text-center dark:border-rose-800/50 dark:bg-rose-900/30 dark:text-rose-200">
-          {error}
-        </div>
-      )}
-
-      {/* Inbox */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 md:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <AdminSectionHeader title="Inbox" description={`You have ${messages.length} message(s).`} />
-        <div className="space-y-4">
-          {messages.length > 0 ? (
-            messages.map((msg) => (
-              <div
-                key={msg._id}
-                className="rounded-xl border border-slate-200 bg-white/70 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
+      <div className="space-y-6">
+        <Panel
+          id="projects"
+          title="Projects"
+          description={`Newest first. The home page shows the ${HOME_FEATURED} newest featured projects; those are marked “On home page”.`}
+        >
+          <div role="group" aria-label="Filter by track" className="mb-5 flex flex-wrap gap-2">
+            {['All', ...TRACKS].map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={filter === t}
+                onClick={() => setFilter(t)}
+                className={`btn !px-4 !py-1.5 text-[14px] ring-1 ring-inset ${filter === t ? 'bg-ink text-white ring-ink dark:bg-ink-dark dark:text-black dark:ring-ink-dark' : 'ring-hairline hover:bg-surface dark:ring-hairline-dark dark:hover:bg-black'}`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm text-slate-500">From</p>
-                      <Badge>{new Date(msg.createdAt).toLocaleString()}</Badge>
-                    </div>
-                    <p className="font-bold text-lg text-slate-900 dark:text-slate-100">{msg.name}</p>
-                    <a
-                      href={`mailto:${msg.email}`}
-                      className="text-sm text-blue-700 hover:underline dark:text-cyan-400"
-                    >
-                      {msg.email}
-                    </a>
-                  </div>
-                  <div className="flex items-center gap-3 sm:self-start">
-                    <button
-                      onClick={() => handleDeleteMessage(msg._id)}
-                      className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white shadow hover:bg-rose-700"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <p className="text-sm text-slate-500 mb-1">Message</p>
-                  <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap rounded bg-slate-50 dark:bg-slate-800/60 p-3">
-                    {msg.message}
-                  </p>
-                </div>
-              </div>
-            ))
+                {t} <span className="tabular-nums opacity-60">{t === 'All' ? projects.length : counts[t]}</span>
+              </button>
+            ))}
+          </div>
+
+          {shown.length === 0 ? (
+            <EmptyState>No projects here yet. <Link to="/admin/project/new" className="link">Add one</Link>.</EmptyState>
           ) : (
-            <p className="text-slate-500 text-center py-4">You have no new messages.</p>
+            <ul className="divide-y rule border-y">
+              {shown.map((p) => (
+                <li key={p._id} className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center">
+                  <img src={p.thumbnailUrl} alt="" className="aspect-[4/3] w-28 shrink-0 rounded-xl bg-surface object-cover ring-1 ring-hairline dark:bg-black dark:ring-hairline-dark" loading="lazy" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] muted">
+                      <TrackTag project={p} />
+                      <span className="mt-1.5">{monthYear(p.createdAt)}</span>
+                      {onHome.has(p._id) && <span className="mt-1.5 rounded-full bg-surface px-2 py-0.5 font-medium text-ink dark:bg-black dark:text-ink-dark">On home page</span>}
+                    </div>
+                    <p className="mt-1 truncate text-[17px] font-semibold">{p.title}</p>
+                    {p.shortDescription && <p className="mt-0.5 line-clamp-1 text-[14px] muted">{p.shortDescription}</p>}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={!!p.isFeatured}
+                      onClick={() => toggleFeatured(p)}
+                      className={p.isFeatured ? 'btn !px-3.5 !py-1.5 text-[14px] bg-ink text-white dark:bg-ink-dark dark:text-black' : smallQuiet}
+                    >
+                      {p.isFeatured ? '★ Featured' : '☆ Feature'}
+                    </button>
+                    <Link to={`/admin/project/edit/${p._id}`} className={smallQuiet}>Edit</Link>
+                    <a href={`/project/${p._id}`} target="_blank" rel="noopener noreferrer" className={smallQuiet} aria-label={`View ${p.title} on the site`}>View</a>
+                    <button type="button" onClick={() => deleteProject(p)} className={smallDanger}>Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </section>
+        </Panel>
 
-      {/* CV Management */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 md:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <AdminSectionHeader title="CV Management" />
-        <p className="text-slate-600 dark:text-slate-400 mb-4">
-          Edit your personal details, experiences, skills, and more.
-        </p>
-        <Link to="/admin/cv">
-          <GradientButton>Manage CV Content</GradientButton>
-        </Link>
-      </section>
+        <Panel id="inbox" title="Inbox" description={messages.length ? `${messages.length} message${messages.length === 1 ? '' : 's'} from the contact form, newest first.` : undefined}>
+          {messages.length === 0 ? (
+            <EmptyState>No messages yet.</EmptyState>
+          ) : (
+            <ul className="space-y-3">
+              {messages.map((m) => (
+                <li key={m._id} className="rounded-2xl p-5 ring-1 ring-inset ring-hairline dark:ring-hairline-dark">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[17px] font-semibold">{m.name}</p>
+                      <p className="flex flex-wrap gap-x-3 text-[14px] muted">
+                        <a href={`mailto:${m.email}`} className="link">{m.email}</a>
+                        <time dateTime={m.createdAt}>{dateTime(m.createdAt)}</time>
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <a href={`mailto:${m.email}?subject=${encodeURIComponent('Re: your message')}`} className={smallQuiet}>Reply</a>
+                      <button type="button" onClick={() => deleteMessage(m)} className={smallDanger}>Delete</button>
+                    </div>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">{m.message}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
-      {/* Project Management */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 md:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <AdminSectionHeader title="Manage Projects" />
-        <div className="space-y-4">
-          {projects.map((project) => (
-            <div
-              key={project._id}
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl border border-slate-200 bg-white/70 p-4 dark:border-slate-800 dark:bg-slate-900/60"
-            >
-              <div className="flex items-center gap-4">
-                <img
-                  src={project.thumbnailUrl}
-                  alt={project.title}
-                  className="h-16 w-20 rounded-md object-cover ring-1 ring-black/5"
-                />
-                <span className="font-semibold text-lg text-slate-800 dark:text-slate-100">
-                  {project.title}
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => handleToggleFeatured(project._id, project.isFeatured)}
-                  className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
-                    project.isFeatured
-                      ? 'bg-amber-400/90 text-amber-900 hover:bg-amber-400'
-                      : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600'
-                  }`}
-                >
-                  {project.isFeatured ? '★ Featured' : '☆ Feature'}
-                </button>
-                <Link
-                  to={`/admin/project/edit/${project._id}`}
-                  className="inline-flex items-center rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-cyan-400"
-                >
-                  Edit
-                </Link>
-                <button
-                  onClick={() => handleDeleteProject(project._id)}
-                  className="inline-flex items-center rounded-full bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white shadow hover:bg-rose-700"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Create Project */}
-      <section className="rounded-2xl border border-slate-200 bg-white/80 p-6 md:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-        <AdminSectionHeader title="Create New Project" description="Upload a thumbnail and write a rich description." />
-        <ProjectForm onProjectAdded={handleProjectAdded} />
-      </section>
+      <Toast message={toast.message} type={toast.type} onClear={clearToast} />
     </div>
   );
 };

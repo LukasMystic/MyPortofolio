@@ -11,10 +11,10 @@ export const getCvData = async (req, res) => {
 };
 
 export const updateCvData = async (req, res) => {
-    const { fullName, email, phone, linkedIn, github, aboutMe } = req.body;
+    const { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro } = req.body;
     try {
         const cvData = await CV.findOneAndUpdate({}, 
-            { fullName, email, phone, linkedIn, github, aboutMe }, 
+            { fullName, email, phone, linkedIn, github, aboutMe, headline, heroIntro }, 
             { new: true, upsert: true, runValidators: true }
         );
         res.json(cvData);
@@ -115,6 +115,17 @@ export const addSkillToCategory = async (req, res) => {
         res.status(201).json(category);
     } catch (error) { res.status(400).json({ message: 'Error adding skill', error }); }
 };
+export const deleteSkillCategory = async (req, res) => {
+    try {
+        const cv = await CV.findOne();
+        const category = cv?.skills.id(req.params.id);
+        if (!category) return res.status(404).json({ message: 'Skill category not found' });
+        category.deleteOne();
+        await cv.save();
+        res.json(cv);
+    } catch (error) { res.status(400).json({ message: 'Error deleting skill category' }); }
+};
+
 export const deleteSkillFromCategory = async (req, res) => {
     const { categoryId, itemIndex } = req.params;
     try {
@@ -156,3 +167,45 @@ export const deleteCertification = async (req, res) => {
     } catch (error) { res.status(400).json({ message: 'Error deleting certification', error }); }
 };
 
+
+// --- Publications & Awards CRUD ---
+// Both are plain sub-document lists, so they share one set of handlers.
+const listHandlers = (field, label) => ({
+    add: async (req, res) => {
+        try {
+            const cv = await CV.findOne();
+            cv[field].unshift(req.body);
+            await cv.save();
+            res.status(201).json(cv[field][0]);
+        } catch (error) { res.status(400).json({ message: `Error adding ${label}`, error }); }
+    },
+    update: async (req, res) => {
+        try {
+            const cv = await CV.findOne();
+            const item = cv[field].id(req.params.id);
+            if (!item) return res.status(404).json({ message: `${label} not found` });
+            item.set(req.body);
+            await cv.save();
+            res.json(item);
+        } catch (error) { res.status(400).json({ message: `Error updating ${label}`, error }); }
+    },
+    remove: async (req, res) => {
+        try {
+            const cv = await CV.findOne();
+            const item = cv[field].id(req.params.id);
+            if (!item) return res.status(404).json({ message: `${label} not found` });
+            item.deleteOne();
+            await cv.save();
+            res.json({ message: `${label} removed` });
+        } catch (error) { res.status(400).json({ message: `Error deleting ${label}`, error }); }
+    },
+});
+
+const publications = listHandlers('publications', 'Publication');
+const awards = listHandlers('awards', 'Award');
+export const addPublication = publications.add;
+export const updatePublication = publications.update;
+export const deletePublication = publications.remove;
+export const addAward = awards.add;
+export const updateAward = awards.update;
+export const deleteAward = awards.remove;
